@@ -27,7 +27,7 @@ eureka:
 
 toolshare:
   security:
-    jwt-secret: ${JWT_SECRET}
+    jwt-secret: ${JWT_SECRET:change-me-change-me-change-me-change-me}
   payments:
     mock-enabled: ${MOCK_PAYMENTS_ENABLED:false}
 

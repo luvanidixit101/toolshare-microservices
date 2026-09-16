@@ -13,7 +13,16 @@ ToolShare is a polyglot microservices platform with a Java/Spring Boot backend a
 
 ### Essential Commands
 
-#### Backend (Java/Maven)
+#### Automated One-Click Platform Launch (Recommended)
+```powershell
+# Start all microservices, postgres, and frontend (auto-detects JDK 21)
+.\start-services.ps1
+
+# Stop all running microservices and frontend
+.\stop-services.ps1
+```
+
+#### Backend (Java/Maven - Requires JDK 21)
 ```bash
 # Build all services
 mvn -f backend/pom.xml clean install
@@ -24,7 +33,7 @@ mvn -f backend/{service-name}/pom.xml clean package
 # Run tests
 mvn -f backend/{service-name}/pom.xml test
 
-# Start specific service
+# Start specific service (Ensure JAVA_HOME points to JDK 21)
 mvn -f backend/{service-name}/pom.xml spring-boot:run
 ```
 

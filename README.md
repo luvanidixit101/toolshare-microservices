@@ -145,7 +145,21 @@ docker compose -f docker-compose.prod.yml up -d
 
 ### Running Services Locally for Development
 
-#### 1. Backend Microservices
+#### Automated One-Click Platform Launch (Recommended)
+
+Run the automated startup script which verifies JDK 21, starts PostgreSQL, checks Maven builds, and launches all 8 backend microservices and the Vite frontend in order:
+
+```powershell
+# Start all microservices, PostgreSQL container, and Frontend
+.\start-services.ps1
+
+# Stop all microservices and Frontend
+.\stop-services.ps1
+```
+
+#### Manual Step-by-Step Launch
+
+##### 1. Backend Microservices
 
 Build all microservices:
 ```bash

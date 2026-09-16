@@ -25,6 +25,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -144,9 +145,12 @@ public class AuthService {
 
         AppUser user = userRepository.findByGoogleSubject(subject)
                 .orElseGet(() -> {
-                    if (userRepository.existsByEmailIgnoreCase(finalEmail)) {
-                        throw new ApiException(HttpStatus.CONFLICT,
-                                "An account with this email already exists. Sign in with your password before linking Google.");
+                    Optional<AppUser> existing = userRepository.findByEmailIgnoreCase(finalEmail);
+                    if (existing.isPresent()) {
+                        log.info("Linking Google account to existing user: {}", finalEmail);
+                        AppUser existingUser = existing.get();
+                        existingUser.setGoogleSubject(subject);
+                        return userRepository.save(existingUser);
                     }
                     log.info("Creating new user from Google Login: {}", finalEmail);
                     AppUser newUser = new AppUser();
@@ -177,7 +181,7 @@ public class AuthService {
     @Transactional
     public void changePassword(UUID userId, ChangePasswordRequest request) {
         AppUser user = userRepository.findById(userId)
-                .filter(AppUser::isEnabled)
+                .filter(u -> u.isEnabled())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account is unavailable"));
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");

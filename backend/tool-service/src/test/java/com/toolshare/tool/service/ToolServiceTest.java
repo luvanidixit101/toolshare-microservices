@@ -27,6 +27,7 @@ class ToolServiceTest {
     private final ToolService service = new ToolService(repository, reviewRepository);
 
     @Test
+    @SuppressWarnings("null")
     void ownerCannotReviewOwnTool() {
         UUID ownerId = UUID.randomUUID();
         Tool tool = new Tool();

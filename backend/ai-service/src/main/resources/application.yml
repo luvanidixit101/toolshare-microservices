@@ -28,12 +28,12 @@ eureka:
 
 ai:
   gemini:
-    api-key: ${GEMINI_API_KEY}
+    api-key: ${GEMINI_API_KEY:replace-with-gemini-api-key}
     model: gemini-2.5-flash
 
 toolshare:
   security:
-    jwt-secret: ${JWT_SECRET}
+    jwt-secret: ${JWT_SECRET:change-me-change-me-change-me-change-me}
 
 management:
   endpoints:
