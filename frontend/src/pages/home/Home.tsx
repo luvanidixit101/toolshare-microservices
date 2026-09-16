@@ -53,28 +53,29 @@ export default function Home() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative bg-gradient-to-br from-primary-700 via-primary-600 to-primary-800 overflow-hidden">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, white 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+      <section className="relative bg-gray-900 bg-cover bg-center overflow-hidden" style={{ backgroundImage: 'url(/hero-bg.jpg)' }}>
+        {/* Blue gradient overlay to blend hero image and ensure white text readability */}
+        <div className="absolute inset-0 bg-gradient-to-r from-blue-950/90 via-blue-900/75 to-blue-900/40" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
           <div className="max-w-3xl">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight drop-shadow-md">
               Share Tools.<br />Save Money.<br />Build Together.
             </h1>
-            <p className="text-lg text-primary-100 mt-6 max-w-xl">
+            <p className="text-lg text-blue-100 mt-6 max-w-xl drop-shadow">
               The peer-to-peer marketplace where neighbors share tools, save money, and build something great together.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 mt-8">
-              <Link to="/tools" className="btn-accent text-base px-6 py-3">
+              <Link to="/tools" className="btn-accent text-base px-6 py-3 shadow-lg">
                 Browse Tools <ArrowRight size={18} />
               </Link>
-              <Link to={isAuthenticated ? '/tools/add' : '/auth/register'} className="btn bg-white text-primary-700 hover:bg-primary-50 text-base px-6 py-3">
+              <Link to={isAuthenticated ? '/tools/add' : '/auth/register'} className="btn bg-white text-primary-700 hover:bg-primary-50 text-base px-6 py-3 shadow-lg">
                 List Your Tool
               </Link>
             </div>
           </div>
 
           {/* Search bar */}
-          <form onSubmit={handleSearch} className="mt-12 bg-white rounded-2xl shadow-2xl p-4 max-w-4xl">
+          <form onSubmit={handleSearch} className="mt-12 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-4 max-w-4xl border border-white/20">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -83,13 +84,13 @@ export default function Home() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tool name"
-                  className="input pl-10 border-0 bg-gray-50"
+                  className="input pl-10 border-0 bg-gray-50/80 focus:bg-white"
                 />
               </div>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="input border-0 bg-gray-50"
+                className="input border-0 bg-gray-50/80 focus:bg-white"
               >
                 <option value="">All categories</option>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -100,9 +101,9 @@ export default function Home() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Location"
-                  className="input border-0 bg-gray-50 flex-1"
+                  className="input border-0 bg-gray-50/80 focus:bg-white flex-1"
                 />
-                <button type="submit" className="btn-primary px-6">Search</button>
+                <button type="submit" className="btn-primary px-6 shadow-md">Search</button>
               </div>
             </div>
           </form>
