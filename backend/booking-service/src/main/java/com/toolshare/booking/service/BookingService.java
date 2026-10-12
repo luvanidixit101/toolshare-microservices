@@ -40,11 +40,18 @@ public class BookingService {
     private final BookingRepository repository;
     private final ToolClient toolClient;
     private final NotificationPublisher notificationPublisher;
+    private final NotificationService notificationService;
 
-    public BookingService(BookingRepository repository, ToolClient toolClient, NotificationPublisher notificationPublisher) {
+    public BookingService(
+            BookingRepository repository,
+            ToolClient toolClient,
+            NotificationPublisher notificationPublisher,
+            NotificationService notificationService
+    ) {
         this.repository = repository;
         this.toolClient = toolClient;
         this.notificationPublisher = notificationPublisher;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -74,6 +81,16 @@ public class BookingService {
         booking.setExpiresAt(Instant.now().plus(PENDING_HOLD_DURATION));
 
         Booking saved = repository.save(booking);
+
+        // Notify Tool Owner in real time
+        try {
+            String title = "New Booking Request!";
+            String body = saved.getRenterName() + " has requested to rent \"" + saved.getToolName() + "\" from " + saved.getStartDate() + " to " + saved.getEndDate() + " (Total: ₹" + saved.getTotalPrice() + ")";
+            notificationService.createNotification(saved.getOwnerId(), "booking", title, body, saved.getId());
+        } catch (Exception ex) {
+            log.warn("Failed to save booking notification: {}", ex.getMessage());
+        }
+
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_CREATED", currentUser.id(), saved.getOwnerId(), saved.getId()));
         log.info("Created booking {} for tool {}", saved.getId(), saved.getToolId());
         return toResponse(saved);
@@ -118,6 +135,17 @@ public class BookingService {
         requireStatus(booking, BookingStatus.PENDING);
         booking.setStatus(BookingStatus.APPROVED);
         Booking saved = repository.save(booking);
+
+        try {
+            notificationService.createNotification(
+                    saved.getRenterId(),
+                    "booking",
+                    "Booking Approved! 🎉",
+                    "Your booking request for \"" + saved.getToolName() + "\" was approved by the owner.",
+                    saved.getId()
+            );
+        } catch (Exception ignored) {}
+
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_APPROVED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
     }
@@ -129,6 +157,17 @@ public class BookingService {
         requireStatus(booking, BookingStatus.PENDING);
         booking.setStatus(BookingStatus.REJECTED);
         Booking saved = repository.save(booking);
+
+        try {
+            notificationService.createNotification(
+                    saved.getRenterId(),
+                    "booking",
+                    "Booking Request Declined",
+                    "Your booking request for \"" + saved.getToolName() + "\" was declined by the owner.",
+                    saved.getId()
+            );
+        } catch (Exception ignored) {}
+
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_REJECTED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
     }
@@ -143,6 +182,17 @@ public class BookingService {
         booking.setStatus(BookingStatus.CANCELLED);
         Booking saved = repository.save(booking);
         UUID recipient = currentUser.id().equals(saved.getRenterId()) ? saved.getOwnerId() : saved.getRenterId();
+
+        try {
+            notificationService.createNotification(
+                    recipient,
+                    "booking",
+                    "Booking Cancelled",
+                    "The booking for \"" + saved.getToolName() + "\" was cancelled.",
+                    saved.getId()
+            );
+        } catch (Exception ignored) {}
+
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_CANCELLED", currentUser.id(), recipient, saved.getId()));
         return toResponse(saved);
     }
@@ -156,6 +206,17 @@ public class BookingService {
         }
         booking.setStatus(BookingStatus.COMPLETED);
         Booking saved = repository.save(booking);
+
+        try {
+            notificationService.createNotification(
+                    saved.getRenterId(),
+                    "review",
+                    "Rental Completed! ⭐",
+                    "Your rental of \"" + saved.getToolName() + "\" is complete. Please share your review!",
+                    saved.getId()
+            );
+        } catch (Exception ignored) {}
+
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_COMPLETED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
     }

@@ -24,7 +24,8 @@ class BookingServiceTest {
     private final BookingRepository repository = mock(BookingRepository.class);
     private final ToolClient toolClient = mock(ToolClient.class);
     private final NotificationPublisher notificationPublisher = mock(NotificationPublisher.class);
-    private final BookingService service = new BookingService(repository, toolClient, notificationPublisher);
+    private final NotificationService notificationService = mock(NotificationService.class);
+    private final BookingService service = new BookingService(repository, toolClient, notificationPublisher, notificationService);
 
     @Test
     void createRejectsRentalLongerThanThirtyDays() {

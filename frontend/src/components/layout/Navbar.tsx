@@ -5,10 +5,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { classNames } from '@/utils';
-import { mockGetNotifications } from '@/services/mockData';
+import { getNotifications, markAsRead, markAllAsRead } from '@/services/notificationService';
 import type { Notification } from '@/types';
-
-const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true';
 
 export default function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -25,11 +23,20 @@ export default function Navbar() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
-    if (isAuthenticated && USE_MOCK) {
-      mockGetNotifications().then((list) => setNotifications(list.filter((n) => n.type !== 'message')));
-    } else {
+    if (!isAuthenticated) {
       setNotifications([]);
+      return;
     }
+
+    const fetchNotifs = () => {
+      getNotifications().then((list) => {
+        setNotifications(list.filter((n) => n.type !== 'message'));
+      });
+    };
+
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 15000);
+    return () => clearInterval(interval);
   }, [isAuthenticated]);
 
   useEffect(() => {
@@ -131,8 +138,9 @@ export default function Navbar() {
                         {unreadCount > 0 && (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                              await markAllAsRead();
                             }}
                             className="text-xs text-primary-600 font-semibold hover:underline"
                           >
@@ -148,9 +156,10 @@ export default function Navbar() {
                             <button
                               key={n.id}
                               type="button"
-                              onClick={() => {
+                              onClick={async () => {
                                 setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, read: true } : item)));
                                 setNotifOpen(false);
+                                await markAsRead(n.id);
                                 if (n.type === 'booking') navigate('/bookings');
                                 else if (n.type === 'message') navigate('/chat');
                                 else if (n.type === 'review') navigate('/tools/my-tools');

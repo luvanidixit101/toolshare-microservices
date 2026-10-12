@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import com.toolshare.booking.dto.NotificationResponse;
+import com.toolshare.booking.service.NotificationService;
 
 @Tag(name = "Bookings")
 @RestController
@@ -31,9 +33,11 @@ import java.util.UUID;
 public class BookingController {
 
     private final BookingService service;
+    private final NotificationService notificationService;
 
-    public BookingController(BookingService service) {
+    public BookingController(BookingService service, NotificationService notificationService) {
         this.service = service;
+        this.notificationService = notificationService;
     }
 
     @Operation(summary = "Create booking request")
@@ -104,6 +108,32 @@ public class BookingController {
     @PutMapping("/{id}/status")
     public ApiResponse<BookingResponse> updateStatus(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateBookingStatusRequest request) {
         return ApiResponse.ok("Booking status updated", service.updateStatus(id, request, CurrentUser.from(jwt)));
+    }
+
+    @Operation(summary = "Get user notifications")
+    @GetMapping("/notifications")
+    public ApiResponse<List<NotificationResponse>> getNotifications(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok("Notifications loaded", notificationService.getMyNotifications(CurrentUser.from(jwt)));
+    }
+
+    @Operation(summary = "Get unread notifications count")
+    @GetMapping("/notifications/unread-count")
+    public ApiResponse<Long> getUnreadCount(@AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok("Unread count loaded", notificationService.getUnreadCount(CurrentUser.from(jwt)));
+    }
+
+    @Operation(summary = "Mark notification as read")
+    @PatchMapping("/notifications/{id}/read")
+    public ApiResponse<Void> markNotificationAsRead(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        notificationService.markAsRead(id, CurrentUser.from(jwt));
+        return ApiResponse.ok("Notification marked as read", null);
+    }
+
+    @Operation(summary = "Mark all notifications as read")
+    @PatchMapping("/notifications/read-all")
+    public ApiResponse<Void> markAllNotificationsAsRead(@AuthenticationPrincipal Jwt jwt) {
+        notificationService.markAllAsRead(CurrentUser.from(jwt));
+        return ApiResponse.ok("All notifications marked as read", null);
     }
 }
 
