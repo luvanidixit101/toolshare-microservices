@@ -50,6 +50,17 @@ public class PaymentController {
         return ApiResponse.ok("Payment loaded", service.getPayment(id, CurrentUser.from(jwt)));
     }
 
+    @Operation(summary = "Confirm payment (Razorpay / Gateway)")
+    @PatchMapping("/{id}/confirm")
+    public ApiResponse<PaymentResponse> confirmPayment(
+            @PathVariable UUID id,
+            @RequestBody(required = false) com.toolshare.payment.dto.ConfirmPaymentRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        String ref = request != null ? request.resolveTransactionRef() : null;
+        return ApiResponse.ok("Payment confirmed", service.confirmPayment(id, ref, CurrentUser.from(jwt)));
+    }
+
     @Operation(summary = "Mock payment success")
     @PatchMapping("/{id}/mock-success")
     public ApiResponse<PaymentResponse> confirmMockPayment(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {

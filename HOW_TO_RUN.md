@@ -58,17 +58,9 @@ When you finish testing, run:
 
 If you prefer running services manually across separate terminal windows:
 
-### Step 1: Start PostgreSQL Container
-In **Terminal 1** (`E:\ToolShareIntern`):
-
-```bash
-docker-compose up -d postgres
-```
-
-Verify container status:
-```bash
-docker ps
-```
+### Step 1: Verify Neon PostgreSQL Connection
+The platform uses **Neon Cloud PostgreSQL** (`neondb`).
+Your database configuration is stored in `.env`. No local Docker container is needed!
 
 ---
 
@@ -227,4 +219,4 @@ npm run dev
 
 > [!WARNING]
 > **Issue 4: PostgreSQL Connection Failed**
-> - **Fix**: Ensure Docker Desktop is active. Restart container: `docker-compose restart postgres`.
+> - **Fix**: Ensure your internet connection is active and verify your Neon PostgreSQL connection credentials in `.env`.

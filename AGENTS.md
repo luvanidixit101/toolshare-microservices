@@ -58,17 +58,9 @@ npm run typecheck
 npm run preview
 ```
 
-#### Docker & Database
-```bash
-# Start PostgreSQL and all infrastructure
-docker-compose up -d
-
-# Stop containers
-docker-compose down
-
-# View logs
-docker-compose logs -f {service-name}
-```
+#### Cloud Database (Neon PostgreSQL)
+All microservices connect to Neon Cloud PostgreSQL (`neondb`).
+Configuration credentials are provided via `.env`. No local Docker container is required.
 
 ---
 
@@ -361,14 +353,13 @@ npm run test
 
 | File | Purpose |
 |------|---------|
-| [docker-compose.yml](docker-compose.yml) | Infrastructure (PostgreSQL, ports) |
+| [.env](.env) | Environment configuration (Neon DB, Razorpay, JWT) |
 | [backend/pom.xml](backend/pom.xml) | Backend project POM (shared deps) |
 | [backend/{service}/pom.xml](backend/auth-service/pom.xml) | Service-specific Maven config |
 | [frontend/package.json](frontend/package.json) | Frontend dependencies, scripts |
 | [frontend/vite.config.ts](frontend/vite.config.ts) | Vite build & dev server config |
 | [frontend/tsconfig.json](frontend/tsconfig.json) | TypeScript configuration |
 | [frontend/tailwind.config.js](frontend/tailwind.config.js) | Tailwind CSS customization |
-| [docker/postgres/init-databases.sql](docker/postgres/init-databases.sql) | Database initialization script |
 
 ---
 

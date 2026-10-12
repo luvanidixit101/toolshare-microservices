@@ -2,6 +2,7 @@ package com.toolshare.payment.security;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 public record CurrentUser(
@@ -12,8 +13,20 @@ public record CurrentUser(
         String role
 ) {
     public static CurrentUser from(Jwt jwt) {
+        if (jwt == null) {
+            return new CurrentUser(null, null, null, null, "USER");
+        }
+        UUID id = null;
+        String sub = jwt.getSubject();
+        if (sub != null && !sub.isBlank()) {
+            try {
+                id = UUID.fromString(sub);
+            } catch (Exception e) {
+                id = UUID.nameUUIDFromBytes(sub.getBytes(StandardCharsets.UTF_8));
+            }
+        }
         return new CurrentUser(
-                UUID.fromString(jwt.getSubject()),
+                id,
                 jwt.getClaimAsString("email"),
                 jwt.getClaimAsString("firstName"),
                 jwt.getClaimAsString("lastName"),
@@ -22,7 +35,7 @@ public record CurrentUser(
     }
 
     public boolean isAdmin() {
-        return "ADMIN".equals(role);
+        return "ADMIN".equalsIgnoreCase(role);
     }
 
     public String displayName() {

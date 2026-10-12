@@ -12,6 +12,19 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "         ToolShare Platform Startup               " -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 
+# Load environment variables from .env if present
+if (Test-Path ".env") {
+    Write-Host "[+] Loading environment configuration from .env..." -ForegroundColor Cyan
+    Get-Content ".env" | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not ($line.StartsWith("#")) -and ($line -match "^([^=]+)=(.*)$")) {
+            $key = $matches[1].Trim()
+            $val = $matches[2].Trim()
+            [System.Environment]::SetEnvironmentVariable($key, $val, [System.EnvironmentVariableTarget]::Process)
+        }
+    }
+}
+
 # 1. Ensure JDK 21 environment
 $javaExecutable = "java"
 $jdk21Paths = @(
@@ -30,16 +43,10 @@ if ($jdk21Paths.Count -gt 0) {
     Write-Host "[!] JDK 21 not found in default paths, relying on system PATH..." -ForegroundColor Yellow
 }
 
-# 2. Check & Start PostgreSQL container
-Write-Host "`n[1/4] Checking PostgreSQL Docker container..." -ForegroundColor Yellow
-$pgContainer = docker ps --filter "name=toolshare-postgres" --format "{{.Status}}"
-if ($pgContainer -notmatch "Up") {
-    Write-Host "[+] Starting postgres container via docker-compose..." -ForegroundColor Cyan
-    docker-compose up -d postgres
-    Start-Sleep -Seconds 5
-} else {
-    Write-Host "[+] PostgreSQL container is already running and healthy." -ForegroundColor Green
-}
+# 2. Verify Database configuration (Neon Cloud PostgreSQL)
+Write-Host "`n[1/4] Checking PostgreSQL configuration..." -ForegroundColor Yellow
+$pgHost = if ($env:POSTGRES_HOST) { $env:POSTGRES_HOST } else { "ep-royal-tooth-b46pw5o8-pooler.c-6.us-east-2.aws.neon.tech" }
+Write-Host "[+] Using Neon Cloud PostgreSQL host ($pgHost)." -ForegroundColor Green
 
 # 3. Build backend microservices if missing targets
 Write-Host "`n[2/4] Verifying Maven backend builds..." -ForegroundColor Yellow

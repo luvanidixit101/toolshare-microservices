@@ -24,7 +24,7 @@ export async function createPayment(payload: CreatePaymentPayload): Promise<Paym
   return mapPayment(unwrapData<Record<string, unknown>>(data));
 }
 
-export async function confirmMockPayment(paymentId: string): Promise<Payment> {
+export async function confirmPayment(paymentId: string, transactionRef?: string): Promise<Payment> {
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 600));
     return {
@@ -34,15 +34,19 @@ export async function confirmMockPayment(paymentId: string): Promise<Payment> {
       ownerId: 'u2',
       amount: 1500,
       currency: 'INR',
-      status: 'TEST_SUCCESS',
-      transactionRef: 'MOCK_TXN_' + Date.now(),
+      status: 'SUCCESS',
+      transactionRef: transactionRef || ('RZP_TXN_' + Date.now()),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
   }
 
-  const { data } = await api.patch(`/payments/${paymentId}/mock-success`);
+  const { data } = await api.patch(`/payments/${paymentId}/confirm`, { transactionRef });
   return mapPayment(unwrapData<Record<string, unknown>>(data));
+}
+
+export async function confirmMockPayment(paymentId: string): Promise<Payment> {
+  return confirmPayment(paymentId);
 }
 
 export async function getPaymentById(paymentId: string): Promise<Payment> {

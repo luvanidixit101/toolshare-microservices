@@ -95,7 +95,7 @@ export function mapErrorToMessage(
     case 422:
       return backendMessage || 'The submitted data could not be processed.';
     case 500:
-      return 'Something went wrong on our end. Please try again later.';
+      return backendMessage || 'Something went wrong on our end. Please try again later.';
     default:
       return backendMessage || fallback || 'An unexpected error occurred.';
   }
