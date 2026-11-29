@@ -57,7 +57,7 @@ export default function PaymentSuccess() {
       });
 
     return () => { active = false; };
-  }, [paymentId]);
+  }, [paymentId, searchParams]);
 
   if (loading) {
     return <div className="max-w-2xl mx-auto px-4 py-16 text-center text-gray-600">Verifying payment…</div>;

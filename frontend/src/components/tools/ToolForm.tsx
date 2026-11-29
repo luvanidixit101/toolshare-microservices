@@ -83,12 +83,15 @@ export default function ToolForm({ initial, onSubmit, onCancel, submitting, subm
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
-    if (!form.name.trim()) e.name = 'Tool name is required';
+    if (!form.name.trim() || form.name.trim().length < 3) e.name = 'Tool name must be at least 3 characters';
     if (!form.category) e.category = 'Category is required';
-    if (!form.description.trim()) e.description = 'Description is required';
+    if (!form.description.trim() || form.description.trim().length < 20)
+      e.description = 'Description must be at least 20 characters';
     if (!form.location.trim()) e.location = 'Location is required';
-    if (!form.pricePerDay || form.pricePerDay <= 0) e.pricePerDay = 'Price must be greater than 0';
-    if (!form.securityDeposit || form.securityDeposit < 0) e.securityDeposit = 'Security deposit is required';
+    if (!form.pricePerDay || form.pricePerDay <= 0) e.pricePerDay = 'Price must be greater than ₹0';
+    if (form.pricePerDay > 100000) e.pricePerDay = 'Price cannot exceed ₹1,00,000 per day';
+    if (form.securityDeposit < 0) e.securityDeposit = 'Security deposit cannot be negative';
+    if (form.securityDeposit > 500000) e.securityDeposit = 'Security deposit cannot exceed ₹5,00,000';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -159,12 +162,16 @@ export default function ToolForm({ initial, onSubmit, onCancel, submitting, subm
 
       {/* Description */}
       <div>
-        <label className="label">Description *</label>
+        <div className="flex items-center justify-between">
+          <label className="label">Description *</label>
+          <span className={`text-xs ${form.description.length > 480 ? 'text-red-500' : 'text-gray-400'}`}>{form.description.length}/500</span>
+        </div>
         <textarea
           value={form.description}
           onChange={(e) => update('description', e.target.value)}
           rows={4}
-          placeholder="Describe the tool, its condition, and what it's good for..."
+          maxLength={500}
+          placeholder="Describe the tool, its condition, and what it's good for... (min 20 characters)"
           className={classNames('input resize-none', errors.description && 'border-red-400')}
         />
         {errors.description && <p className="text-xs text-red-500 mt-1">{errors.description}</p>}
@@ -204,9 +211,12 @@ export default function ToolForm({ initial, onSubmit, onCancel, submitting, subm
           <input
             type="number"
             value={form.pricePerDay || ''}
-            onChange={(e) => update('pricePerDay', Number(e.target.value))}
+            onChange={(e) => update('pricePerDay', Math.max(0, Number(e.target.value)))}
             placeholder="500"
-            min="0"
+            min="1"
+            max="100000"
+            step="1"
+            onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
             className={classNames('input', errors.pricePerDay && 'border-red-400')}
           />
           {errors.pricePerDay && <p className="text-xs text-red-500 mt-1">{errors.pricePerDay}</p>}
@@ -216,9 +226,12 @@ export default function ToolForm({ initial, onSubmit, onCancel, submitting, subm
           <input
             type="number"
             value={form.securityDeposit || ''}
-            onChange={(e) => update('securityDeposit', Number(e.target.value))}
+            onChange={(e) => update('securityDeposit', Math.max(0, Number(e.target.value)))}
             placeholder="2000"
             min="0"
+            max="500000"
+            step="1"
+            onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
             className={classNames('input', errors.securityDeposit && 'border-red-400')}
           />
           {errors.securityDeposit && <p className="text-xs text-red-500 mt-1">{errors.securityDeposit}</p>}

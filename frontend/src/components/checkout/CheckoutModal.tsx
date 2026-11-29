@@ -62,9 +62,12 @@ export default function CheckoutModal({
   const [processingMessage, setProcessingMessage] = useState('');
 
   // Razorpay Key from environment
-  const razorpayKeyId =
-    import.meta.env.VITE_RAZORPAY_KEY_ID ||
-    'rzp_test_51gWpQJv8Z4cQ3';
+  const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
+
+  // Warn in dev if key is missing
+  if (import.meta.env.DEV && !razorpayKeyId) {
+    console.warn('[ToolShare] VITE_RAZORPAY_KEY_ID is not set. Razorpay payments will fail.');
+  }
 
   useEffect(() => {
     if (open) {
@@ -101,6 +104,10 @@ export default function CheckoutModal({
     }
     if (fulfillment === 'DELIVERY' && !deliveryAddress.trim()) {
       toast('error', 'Please provide a delivery address.');
+      return;
+    }
+    if (contactPhone && !/^[6-9]\d{9}$/.test(contactPhone)) {
+      toast('error', 'Please enter a valid 10-digit Indian mobile number.');
       return;
     }
     setStep(2);
@@ -332,13 +339,30 @@ export default function CheckoutModal({
               <div className="space-y-3">
                 <div>
                   <label className="label text-xs">Mobile Contact Number (for Delivery & SMS)</label>
-                  <input
-                    type="tel"
-                    placeholder="+91 98765 43210"
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    className="input text-sm"
-                  />
+                  <div className="relative flex rounded-lg border border-gray-300 shadow-sm focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500 overflow-hidden">
+                    <div className="flex items-center gap-1 px-3 bg-gray-50 border-r border-gray-300 text-gray-700 text-sm font-semibold select-none">
+                      <span>🇮🇳</span>
+                      <span>+91</span>
+                    </div>
+                    <input
+                      type="tel"
+                      placeholder="98765 43210"
+                      value={contactPhone}
+                      onChange={(e) => {
+                        let digits = e.target.value.replace(/\D/g, '');
+                        if (digits.startsWith('91') && digits.length > 10) digits = digits.slice(2);
+                        setContactPhone(digits.slice(0, 10));
+                      }}
+                      maxLength={10}
+                      className="w-full px-3 py-2.5 text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    />
+                  </div>
+                  {contactPhone.length > 0 && contactPhone.length < 10 && (
+                    <p className="text-[11px] text-amber-600 mt-1">Enter a valid 10-digit mobile number</p>
+                  )}
+                  {contactPhone.length === 10 && !/^[6-9]\d{9}$/.test(contactPhone) && (
+                    <p className="text-[11px] text-red-600 mt-1">Number must start with 6, 7, 8, or 9</p>
+                  )}
                 </div>
                 {fulfillment === 'DELIVERY' && (
                   <div>

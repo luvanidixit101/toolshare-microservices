@@ -20,7 +20,19 @@ export function getStoredUser(): AuthUser | null {
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as AuthUser;
+    const user = JSON.parse(raw) as AuthUser;
+    // Check JWT expiry (decode payload without library)
+    if (user.token && !user.token.startsWith('mock-')) {
+      const parts = user.token.split('.');
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (payload.exp && Date.now() / 1000 > payload.exp) {
+          clearAuth();
+          return null;
+        }
+      }
+    }
+    return user;
   } catch {
     return null;
   }

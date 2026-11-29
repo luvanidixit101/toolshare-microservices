@@ -25,9 +25,9 @@ export default function Login() {
     setPassword(targetPass);
     setLoading(true);
     try {
-      await login(targetEmail, targetPass);
-      toast('success', `Welcome back, ${targetEmail.includes('admin') ? 'Administrator' : 'User'}!`);
-      navigate(redirectTarget || (from !== '/auth/login' ? from : '/'), { replace: true });
+      const loggedUser = await login(targetEmail, targetPass);
+      toast('success', `Welcome back, ${loggedUser.role === 'ADMIN' ? 'Administrator' : loggedUser.firstName || 'User'}!`);
+      navigate(redirectTarget || (loggedUser.role === 'ADMIN' ? '/admin' : (from !== '/auth/login' ? from : '/')), { replace: true });
     } catch (err: unknown) {
       const e = err as { message?: string };
       setError(e?.message || 'Invalid login ID or password.');
@@ -45,9 +45,9 @@ export default function Login() {
     }
     setLoading(true);
     try {
-      await login(email, password);
+      const loggedUser = await login(email, password);
       toast('success', 'Welcome back to ToolShare!');
-      const destination = email.toLowerCase().includes('admin') ? '/admin' : (from !== '/auth/login' ? from : '/');
+      const destination = loggedUser.role === 'ADMIN' ? '/admin' : (from !== '/auth/login' ? from : '/');
       navigate(destination, { replace: true });
     } catch (err: unknown) {
       const e = err as { message?: string };
@@ -135,7 +135,8 @@ export default function Login() {
           onError={(err) => setError(err)}
         />
 
-        {/* Quick Fill Demo Logins */}
+        {/* Quick Fill Demo Logins — visible only in development */}
+        {import.meta.env.DEV && (
         <div className="pt-4 border-t border-gray-100">
           <p className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider text-center">Quick Fill Demo Accounts</p>
           <div className="grid grid-cols-2 gap-2">
@@ -157,6 +158,7 @@ export default function Login() {
             </button>
           </div>
         </div>
+        )}
       </form>
       <p className="text-center text-sm text-gray-500 mt-6">
         Don't have an account?{' '}

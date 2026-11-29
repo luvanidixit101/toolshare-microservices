@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { getTools } from '@/services/toolService';
@@ -19,10 +19,25 @@ export default function ToolsList() {
     page: 1,
     size: 9,
   });
+  // Separate search text state for debouncing — user types here, filters.search updates after delay
+  const [searchText, setSearchText] = useState(filters.search || '');
   const [data, setData] = useState<PaginatedResult<Tool> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Debounce search input — only update filters.search after 400ms of no typing
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setFilters((prev) => {
+        if (prev.search === searchText) return prev;
+        return { ...prev, search: searchText, page: 1 };
+      });
+    }, 400);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [searchText]);
 
   useEffect(() => {
     setLoading(true);
@@ -63,8 +78,8 @@ export default function ToolsList() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
             type="text"
-            value={filters.search || ''}
-            onChange={(e) => update({ search: e.target.value, page: 1 })}
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
             placeholder="Search tools by name or keyword..."
             className="input pl-10"
           />

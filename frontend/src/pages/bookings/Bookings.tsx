@@ -180,9 +180,11 @@ export default function Bookings() {
                         <p className="text-xs text-gray-500 font-mono mt-0.5">Booking ID: {booking.id}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1">
-                          ✓ Payment Verified
-                        </span>
+                        {(booking.status === 'ACTIVE' || booking.status === 'COMPLETED' || booking.status === 'APPROVED') && (
+                          <span className="badge bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1">
+                            ✓ Payment Verified
+                          </span>
+                        )}
                         <span className={classNames('badge px-3 py-1 font-bold', config.color)}>
                           {config.label}
                         </span>
@@ -259,9 +261,12 @@ export default function Bookings() {
                         </button>
                       )}
                       {booking.status === 'COMPLETED' && (
-                        <button className="btn-accent text-xs px-3 py-2">
+                        <Link
+                          to={`/tools/${booking.toolId}#reviews`}
+                          className="btn-accent text-xs px-3 py-2 inline-flex items-center gap-1.5"
+                        >
                           <Star size={14} /> Leave Review
-                        </button>
+                        </Link>
                       )}
                       {(booking.status === 'PENDING' || booking.status === 'APPROVED' || booking.status === 'ACTIVE') && (
                         <button

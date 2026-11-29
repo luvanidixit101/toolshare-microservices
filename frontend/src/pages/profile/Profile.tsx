@@ -26,6 +26,7 @@ export default function Profile() {
   const [editing, setEditing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [editForm, setEditForm] = useState({ firstName: '', lastName: '', phone: '', location: '', bio: '' });
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
   const [prefs, setPrefs] = useState({ email: true, booking: true, chat: true });
@@ -53,6 +54,16 @@ export default function Profile() {
   useEffect(load, []);
 
   const handleSaveProfile = async () => {
+    // Validate before save
+    const errs: Record<string, string> = {};
+    if (!editForm.firstName.trim()) errs.firstName = 'First name is required.';
+    if (!editForm.lastName.trim()) errs.lastName = 'Last name is required.';
+    if (editForm.phone && !/^[6-9]\d{9}$/.test(editForm.phone.replace(/^\+91/, ''))) {
+      errs.phone = 'Enter a valid 10-digit Indian mobile number (starting with 6–9).';
+    }
+    if (editForm.bio && editForm.bio.length > 300) errs.bio = 'Bio must be under 300 characters.';
+    setEditErrors(errs);
+    if (Object.keys(errs).length > 0) return;
     setSavingProfile(true);
     try {
       const updated = await updateProfile(editForm);
@@ -68,8 +79,16 @@ export default function Profile() {
   };
 
   const handleChangePassword = async () => {
+    if (!passwordForm.currentPassword) {
+      toast('error', 'Please enter your current password.');
+      return;
+    }
     if (passwordForm.newPassword.length < 8) {
       toast('error', 'Password must be at least 8 characters.');
+      return;
+    }
+    if (!/[A-Z]/.test(passwordForm.newPassword) || !/\d/.test(passwordForm.newPassword)) {
+      toast('error', 'New password must include at least one uppercase letter and one number.');
       return;
     }
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -217,26 +236,50 @@ export default function Profile() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="label">First Name</label>
-                  <input type="text" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} className="input" />
+                  <input type="text" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} className={`input ${editErrors.firstName ? 'border-red-400' : ''}`} />
+                  {editErrors.firstName && <p className="text-xs text-red-500 mt-1">{editErrors.firstName}</p>}
                 </div>
                 <div>
                   <label className="label">Last Name</label>
-                  <input type="text" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} className="input" />
+                  <input type="text" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} className={`input ${editErrors.lastName ? 'border-red-400' : ''}`} />
+                  {editErrors.lastName && <p className="text-xs text-red-500 mt-1">{editErrors.lastName}</p>}
                 </div>
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="label">Phone</label>
-                  <input type="tel" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="input" />
+                  <div className="relative flex rounded-lg border border-gray-300 shadow-sm focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500 overflow-hidden">
+                    <div className="flex items-center gap-1 px-3 bg-gray-50 border-r border-gray-300 text-gray-700 text-sm font-semibold select-none">
+                      <span>🇮🇳</span><span>+91</span>
+                    </div>
+                    <input
+                      type="tel"
+                      value={editForm.phone.replace(/^\+91/, '')}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setEditForm({ ...editForm, phone: digits });
+                        if (editErrors.phone) setEditErrors({ ...editErrors, phone: '' });
+                      }}
+                      placeholder="98765 43210"
+                      maxLength={10}
+                      className="w-full px-3 py-2.5 text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    />
+                  </div>
+                  {editErrors.phone && <p className="text-xs text-red-500 mt-1">{editErrors.phone}</p>}
+                  <p className="text-[11px] text-gray-500 mt-1">10-digit Indian mobile number</p>
                 </div>
                 <div>
                   <label className="label">Location</label>
-                  <input type="text" value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} className="input" />
+                  <input type="text" value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} className="input" placeholder="City, State" />
                 </div>
               </div>
               <div>
-                <label className="label">Bio</label>
-                <textarea value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} rows={3} className="input resize-none" />
+                <div className="flex items-center justify-between">
+                  <label className="label">Bio</label>
+                  <span className={`text-xs ${editForm.bio.length > 280 ? 'text-red-500' : 'text-gray-400'}`}>{editForm.bio.length}/300</span>
+                </div>
+                <textarea value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} rows={3} maxLength={300} className={`input resize-none ${editErrors.bio ? 'border-red-400' : ''}`} placeholder="Tell others about yourself..." />
+                {editErrors.bio && <p className="text-xs text-red-500 mt-1">{editErrors.bio}</p>}
               </div>
             </div>
           )}

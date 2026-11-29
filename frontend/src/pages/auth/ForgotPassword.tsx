@@ -17,6 +17,10 @@ export default function ForgotPassword() {
       setError('Please enter your email address.');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
     setLoading(true);
     try {
       await forgotPassword(email);

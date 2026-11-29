@@ -26,6 +26,9 @@ import Profile from '@/pages/profile/Profile';
 
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 
+import TermsOfService from '@/pages/legal/TermsOfService';
+import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
+
 function App() {
   return (
     <AuthProvider>
@@ -147,6 +150,10 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            {/* Legal pages */}
+            <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
           </Route>
         </Routes>
 

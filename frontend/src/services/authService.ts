@@ -21,7 +21,9 @@ export interface RegisterPayload {
 export async function login(payload: LoginPayload): Promise<AuthUser> {
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 600));
-    const isAdmin = payload.email.toLowerCase().includes('admin') || payload.email.toLowerCase() === 'dixit@gmail.com';
+    // Mock admin is determined by specific known emails, not generic substring
+    const MOCK_ADMIN_EMAILS = ['admin@toolshare.com', 'dixit@gmail.com'];
+    const isAdmin = MOCK_ADMIN_EMAILS.includes(payload.email.toLowerCase());
     const user: AuthUser = {
       id: isAdmin ? 'admin-001' : mockUser.id,
       firstName: isAdmin ? 'Dixit' : mockUser.firstName,

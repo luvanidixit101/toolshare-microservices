@@ -144,7 +144,9 @@ public class BookingService {
                     "Your booking request for \"" + saved.getToolName() + "\" was approved by the owner.",
                     saved.getId()
             );
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.warn("Failed to send approval notification: {}", ex.getMessage());
+        }
 
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_APPROVED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
@@ -166,7 +168,9 @@ public class BookingService {
                     "Your booking request for \"" + saved.getToolName() + "\" was declined by the owner.",
                     saved.getId()
             );
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.warn("Failed to send rejection notification: {}", ex.getMessage());
+        }
 
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_REJECTED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
@@ -191,7 +195,9 @@ public class BookingService {
                     "The booking for \"" + saved.getToolName() + "\" was cancelled.",
                     saved.getId()
             );
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.warn("Failed to send cancellation notification: {}", ex.getMessage());
+        }
 
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_CANCELLED", currentUser.id(), recipient, saved.getId()));
         return toResponse(saved);
@@ -215,7 +221,9 @@ public class BookingService {
                     "Your rental of \"" + saved.getToolName() + "\" is complete. Please share your review!",
                     saved.getId()
             );
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.warn("Failed to send completion notification: {}", ex.getMessage());
+        }
 
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_COMPLETED", currentUser.id(), saved.getRenterId(), saved.getId()));
         return toResponse(saved);
