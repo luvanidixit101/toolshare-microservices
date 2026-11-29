@@ -69,8 +69,8 @@ public class NotificationService {
 
     @Transactional
     public void markAsRead(UUID notificationId, CurrentUser currentUser) {
-        if (currentUser == null || currentUser.id() == null) return;
-        notificationRepository.findById(notificationId).ifPresent(n -> {
+        if (notificationId == null || currentUser == null || currentUser.id() == null) return;
+        notificationRepository.findNotificationById(notificationId).ifPresent(n -> {
             if (currentUser.isAdmin() || n.getUserId().equals(currentUser.id())) {
                 n.setRead(true);
                 notificationRepository.save(n);

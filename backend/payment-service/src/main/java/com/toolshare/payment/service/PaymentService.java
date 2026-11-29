@@ -32,7 +32,7 @@ public class PaymentService {
     private final boolean razorpayEnabled;
 
     public PaymentService(PaymentRepository paymentRepository, boolean mockPaymentsEnabled) {
-        this(paymentRepository, mockPaymentsEnabled, true);
+        this(paymentRepository, mockPaymentsEnabled, false);
     }
 
     @Autowired
