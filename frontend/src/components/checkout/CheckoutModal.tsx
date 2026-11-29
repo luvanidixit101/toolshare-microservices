@@ -5,7 +5,7 @@ import {
   Smartphone, Building, Wallet, ExternalLink
 } from 'lucide-react';
 import Modal from '@/components/common/Modal';
-import { createBooking } from '@/services/bookingService';
+import { createBooking, cancelBooking } from '@/services/bookingService';
 import { createPayment, confirmPayment } from '@/services/paymentService';
 import type { Tool } from '@/types';
 import { formatPrice, getToolImage } from '@/utils';
@@ -138,16 +138,25 @@ export default function CheckoutModal({
         toolId: tool.id,
         startDate,
         endDate,
+        fulfillmentMethod: fulfillment,
+        deliveryAddress: fulfillment === 'DELIVERY' ? deliveryAddress.trim() : undefined,
+        contactPhone: contactPhone ? `+91${contactPhone}` : undefined,
       });
 
       // Step B: Create Payment record in DB
       setProcessingMessage('Initializing Razorpay transaction...');
-      const payment = await createPayment({
-        bookingId: booking.id,
-        ownerId: tool.ownerId,
-        amount: grandTotal,
-        currency: 'INR',
-      });
+      let payment;
+      try {
+        payment = await createPayment({
+          bookingId: booking.id,
+          ownerId: tool.ownerId,
+          amount: grandTotal,
+          currency: 'INR',
+        });
+      } catch (payErr) {
+        await cancelBooking(booking.id).catch(() => {});
+        throw payErr;
+      }
 
       // Step C: Trigger Razorpay Standard Checkout Popup
       const options = {
@@ -160,11 +169,15 @@ export default function CheckoutModal({
         handler: async (response: { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_signature?: string }) => {
           setProcessingMessage('Verifying Razorpay payment authorization...');
           try {
-            const confirmed = await confirmPayment(payment.id, response.razorpay_payment_id);
+            const confirmed = await confirmPayment(payment.id, {
+              transactionRef: response.razorpay_payment_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpaySignature: response.razorpay_signature,
+            });
             toast('success', `Payment Successful! Transaction ID: ${response.razorpay_payment_id}`);
             onClose();
 
-            // Redirect to success confirmation page
             const params = new URLSearchParams({
               paymentId: confirmed.id,
               bookingId: booking.id,
@@ -172,23 +185,20 @@ export default function CheckoutModal({
             });
             navigate(`/payments/success?${params.toString()}`);
           } catch (err: unknown) {
-            console.warn('Backend payment confirmation notice:', err);
-            // Payment in Razorpay was already completed and charged successfully!
-            toast('success', `Payment Successful! Transaction ID: ${response.razorpay_payment_id}`);
-            onClose();
-
-            const params = new URLSearchParams({
-              paymentId: payment.id,
-              bookingId: booking.id,
-              txnId: response.razorpay_payment_id,
-            });
-            navigate(`/payments/success?${params.toString()}`);
+            const e = err as { message?: string };
+            setProcessing(false);
+            setStep(2);
+            toast(
+              'error',
+              e?.message ||
+                `Payment captured (${response.razorpay_payment_id}) but server verification failed. Please contact support with your Transaction ID.`
+            );
           }
         },
         prefill: {
           name: user ? `${user.firstName} ${user.lastName}`.trim() : '',
           email: user?.email || '',
-          contact: contactPhone || '',
+          contact: contactPhone ? `+91${contactPhone}` : '',
         },
         notes: {
           bookingId: booking.id,
@@ -201,6 +211,7 @@ export default function CheckoutModal({
         },
         modal: {
           ondismiss: () => {
+            cancelBooking(booking.id).catch(() => {});
             setProcessing(false);
             setStep(2);
             toast('info', 'Razorpay payment checkout closed.');
@@ -211,6 +222,7 @@ export default function CheckoutModal({
       const RazorpayConstructor = (window as unknown as { Razorpay: new (opts: typeof options) => { open: () => void; on: (event: string, cb: (res: { error?: { description?: string } }) => void) => void } }).Razorpay;
       const rzpInstance = new RazorpayConstructor(options);
       rzpInstance.on('payment.failed', (resp) => {
+        cancelBooking(booking.id).catch(() => {});
         setProcessing(false);
         setStep(2);
         toast('error', resp.error?.description || 'Payment failed or was cancelled by user.');

@@ -34,4 +34,15 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             LocalDate endDate,
             LocalDate startDate
     );
+
+    @Query("select (count(b) > 0) from Booking b where b.toolId = :toolId " +
+            "and b.startDate <= :endDate and b.endDate >= :startDate " +
+            "and (b.status in (com.toolshare.booking.model.BookingStatus.APPROVED, com.toolshare.booking.model.BookingStatus.ACTIVE) " +
+            "or (b.status = com.toolshare.booking.model.BookingStatus.PENDING and (b.expiresAt is null or b.expiresAt > :now)))")
+    boolean hasActiveConflict(
+            @Param("toolId") UUID toolId,
+            @Param("endDate") LocalDate endDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("now") Instant now
+    );
 }

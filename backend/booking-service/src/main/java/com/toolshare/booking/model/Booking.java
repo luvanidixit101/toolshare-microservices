@@ -64,6 +64,21 @@ public class Booking {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal securityDeposit;
 
+    @Column(nullable = false, length = 20)
+    private String fulfillmentMethod = "PICKUP";
+
+    @Column(length = 500)
+    private String deliveryAddress;
+
+    @Column(length = 20)
+    private String contactPhone;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal deliveryFee = BigDecimal.ZERO;
+
+    @Column(nullable = false, length = 20)
+    private String paymentStatus = "PENDING";
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private BookingStatus status = BookingStatus.PENDING;

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Wrench, Eye, Pencil, Trash2, Power, Plus, IndianRupee, Bookmark,
 } from 'lucide-react';
-import { getMyTools, deleteTool, updateTool } from '@/services/toolService';
+import { getMyTools, deleteTool, updateToolStatus } from '@/services/toolService';
 import type { Tool } from '@/types';
 import { formatPrice, classNames, getToolImage } from '@/utils';
 import { FullPageSpinner } from '@/components/common/LoadingSpinner';
@@ -36,11 +36,12 @@ export default function MyTools() {
   const toggleStatus = async (tool: Tool) => {
     const newStatus = tool.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     try {
-      await updateTool(tool.id, { status: newStatus, available: newStatus === 'ACTIVE' });
+      await updateToolStatus(tool.id, newStatus, newStatus === 'ACTIVE');
       setTools((prev) => prev.map((t) => t.id === tool.id ? { ...t, status: newStatus, available: newStatus === 'ACTIVE' } : t));
       toast('success', `Tool ${newStatus === 'ACTIVE' ? 'enabled' : 'disabled'}.`);
-    } catch {
-      toast('error', 'Failed to update tool status.');
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      toast('error', e?.message || 'Failed to update tool status.');
     }
   };
 

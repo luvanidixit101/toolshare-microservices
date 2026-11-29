@@ -1,63 +1,55 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Printer, ShieldCheck, AlertCircle } from 'lucide-react';
-import { getPaymentById } from '@/services/paymentService';
+import { getPaymentById, getMyPayments } from '@/services/paymentService';
 import { formatPrice } from '@/utils';
 import type { Payment } from '@/types';
 
 export default function PaymentSuccess() {
   const [searchParams] = useSearchParams();
   const paymentId = searchParams.get('paymentId');
+  const bookingId = searchParams.get('bookingId');
   const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    if (!paymentId) {
-      setError('Payment reference is missing.');
-      setLoading(false);
-      return () => { active = false; };
-    }
+    const loadPayment = async () => {
+      try {
+        let result: Payment | undefined;
+        if (paymentId) {
+          result = await getPaymentById(paymentId);
+        } else if (bookingId) {
+          const all = await getMyPayments();
+          result = all.find(
+            (p) => p.bookingId === bookingId && (p.status === 'SUCCESS' || p.status === 'TEST_SUCCESS')
+          );
+        } else {
+          if (active) setError('Payment reference is missing.');
+          return;
+        }
 
-    getPaymentById(paymentId)
-      .then((result) => {
         if (!active) return;
+        if (!result) {
+          setError('No confirmed payment record was found for this booking.');
+          return;
+        }
         if (result.status !== 'TEST_SUCCESS' && result.status !== 'SUCCESS') {
           setError('This payment has not been confirmed.');
           return;
         }
         setPayment(result);
-      })
-      .catch(() => {
-        if (active) {
-          const txnId = searchParams.get('txnId');
-          const bookingId = searchParams.get('bookingId');
-          if (txnId) {
-            setPayment({
-              id: paymentId,
-              bookingId: bookingId || 'N/A',
-              payerId: '',
-              ownerId: '',
-              amount: 0,
-              currency: 'INR',
-              status: 'SUCCESS',
-              transactionRef: txnId,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            });
-            setError('');
-          } else {
-            setError('Unable to verify this payment.');
-          }
-        }
-      })
-      .finally(() => {
+      } catch {
+        if (active) setError('Unable to verify this payment from server.');
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
 
+    loadPayment();
     return () => { active = false; };
-  }, [paymentId, searchParams]);
+  }, [paymentId, bookingId]);
 
   if (loading) {
     return <div className="max-w-2xl mx-auto px-4 py-16 text-center text-gray-600">Verifying payment…</div>;

@@ -20,7 +20,7 @@ export default function AdminDashboard() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'tools' | 'bookings' | 'users' | 'services'>('tools');
+  const [activeTab, setActiveTab] = useState<'tools' | 'bookings' | 'services'>('tools');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const loadData = async () => {
@@ -285,7 +285,7 @@ export default function AdminDashboard() {
                         {t.category}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-medium text-gray-700">{t.ownerName || 'DIXIT LUVANI'}</td>
+                    <td className="px-6 py-4 font-medium text-gray-700">{t.ownerName || 'Owner'}</td>
                     <td className="px-6 py-4 font-bold text-gray-900">{formatPrice(t.pricePerDay)}/day</td>
                     <td className="px-6 py-4">
                       <span className={classNames('badge text-xs', t.available ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-600')}>
@@ -293,14 +293,22 @@ export default function AdminDashboard() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTool(t.id)}
-                        disabled={actionLoading === t.id}
-                        className="btn bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs px-3 py-1.5 font-bold flex items-center gap-1 ml-auto"
-                      >
-                        <Trash2 size={14} /> Remove Listing
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          to={`/tools/edit/${t.id}`}
+                          className="btn bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs px-3 py-1.5 font-bold"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTool(t.id)}
+                          disabled={actionLoading === t.id}
+                          className="btn bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs px-3 py-1.5 font-bold flex items-center gap-1"
+                        >
+                          <Trash2 size={14} /> Remove Listing
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

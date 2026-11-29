@@ -68,6 +68,19 @@ export async function updateTool(id: string, payload: Partial<Tool>): Promise<To
   return mapTool(unwrapData<Record<string, unknown>>(data));
 }
 
+export async function updateToolStatus(
+  id: string,
+  status: 'ACTIVE' | 'INACTIVE',
+  available: boolean
+): Promise<Tool> {
+  if (USE_MOCK) {
+    await new Promise((r) => setTimeout(r, 400));
+    return { ...(await mockGetToolById(id)), status, available } as Tool;
+  }
+  const { data } = await api.patch(`/tools/${id}/status`, { status, available });
+  return mapTool(unwrapData<Record<string, unknown>>(data));
+}
+
 export async function deleteTool(id: string): Promise<void> {
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 400));

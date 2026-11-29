@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public record CreateReviewRequest(
         @NotNull(message = "Rating is required")
@@ -12,6 +13,7 @@ public record CreateReviewRequest(
         Integer rating,
 
         @NotBlank(message = "Comment cannot be empty")
+        @Size(max = 2000, message = "Comment cannot exceed 2000 characters")
         String comment
 ) {
 }

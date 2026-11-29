@@ -74,6 +74,9 @@ public class ToolService {
     @Transactional
     public ToolResponse get(UUID id) {
         Tool tool = find(id);
+        if (tool.getStatus() != ToolStatus.ACTIVE) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Tool not found");
+        }
         tool.setViews(tool.getViews() + 1);
         return toResponse(repository.save(tool));
     }

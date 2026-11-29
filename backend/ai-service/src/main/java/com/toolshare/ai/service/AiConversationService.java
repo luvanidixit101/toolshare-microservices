@@ -5,7 +5,6 @@ import com.toolshare.ai.entity.Conversation;
 import com.toolshare.ai.repository.AiMessageRepository;
 import com.toolshare.ai.repository.ConversationRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +26,6 @@ public class AiConversationService {
         this.geminiService = geminiService;
     }
 
-    @Transactional
     public ChatResult chat(String message, String conversationId, UUID ownerId) {
 
         Conversation conversation = getOrCreateConversation(conversationId, ownerId);

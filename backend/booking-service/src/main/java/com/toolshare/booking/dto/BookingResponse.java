@@ -20,6 +20,11 @@ public record BookingResponse(
         LocalDate endDate,
         BigDecimal totalPrice,
         BigDecimal securityDeposit,
+        String fulfillmentMethod,
+        String deliveryAddress,
+        String contactPhone,
+        BigDecimal deliveryFee,
+        String paymentStatus,
         BookingStatus status,
         Instant createdAt,
         Instant updatedAt

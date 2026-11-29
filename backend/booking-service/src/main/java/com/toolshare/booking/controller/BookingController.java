@@ -98,6 +98,12 @@ public class BookingController {
         return ApiResponse.ok("Booking completed", service.complete(id, CurrentUser.from(jwt)));
     }
 
+    @Operation(summary = "Mark booking payment as paid")
+    @PatchMapping("/{id}/payment-confirmed")
+    public ApiResponse<BookingResponse> markPaymentConfirmed(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.ok("Booking payment updated", service.markPaymentConfirmed(id, CurrentUser.from(jwt)));
+    }
+
     @Operation(summary = "Cancel booking compatibility route")
     @PutMapping("/{id}/cancel")
     public ApiResponse<BookingResponse> cancelCompat(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {

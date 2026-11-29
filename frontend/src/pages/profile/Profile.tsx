@@ -4,7 +4,7 @@ import {
   User as UserIcon, Mail, MapPin, Calendar, Lock, Bell, LogOut,
   Trash2, Edit3, Save,
 } from 'lucide-react';
-import { getProfile, updateProfile, changePassword, deleteAccount } from '@/services/profileService';
+import { getProfile, updateProfile, changePassword, deleteAccount, getPreferences, updatePreferences } from '@/services/profileService';
 import type { User } from '@/types';
 import { formatDate, classNames } from '@/utils';
 import StarRating from '@/components/common/StarRating';
@@ -36,8 +36,8 @@ export default function Profile() {
   const load = () => {
     setLoading(true);
     setError(null);
-    getProfile()
-      .then((p) => {
+    Promise.all([getProfile(), getPreferences().catch(() => null)])
+      .then(([p, savedPrefs]) => {
         setProfile(p);
         setEditForm({
           firstName: p.firstName,
@@ -46,6 +46,13 @@ export default function Profile() {
           location: p.location || '',
           bio: p.bio || '',
         });
+        if (savedPrefs && Object.keys(savedPrefs).length > 0) {
+          setPrefs({
+            email: savedPrefs.email !== 'false',
+            booking: savedPrefs.booking !== 'false',
+            chat: savedPrefs.chat !== 'false',
+          });
+        }
       })
       .catch((err) => setError(err?.message || 'Failed to load profile'))
       .finally(() => setLoading(false));
@@ -326,7 +333,21 @@ export default function Profile() {
                   <p className="text-sm text-gray-500">{item.desc}</p>
                 </div>
                 <button
-                  onClick={() => setPrefs((p) => ({ ...p, [item.key]: !p[item.key] }))}
+                  onClick={async () => {
+                    const next = { ...prefs, [item.key]: !prefs[item.key] };
+                    setPrefs(next);
+                    try {
+                      await updatePreferences({
+                        email: String(next.email),
+                        booking: String(next.booking),
+                        chat: String(next.chat),
+                      });
+                      toast('success', 'Preference saved');
+                    } catch {
+                      setPrefs(prefs);
+                      toast('error', 'Failed to save preference.');
+                    }
+                  }}
                   className={classNames(
                     'relative w-12 h-6 rounded-full transition-colors shrink-0',
                     prefs[item.key] ? 'bg-primary-600' : 'bg-gray-300'

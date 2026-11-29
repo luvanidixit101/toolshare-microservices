@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.UUID;
@@ -43,6 +44,8 @@ public class ToolClient {
                 throw new ApiException(HttpStatus.NOT_FOUND, "Tool not found");
             }
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Tool Service is unavailable");
+        } catch (RestClientException ex) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Tool Service is unreachable");
         }
     }
 }

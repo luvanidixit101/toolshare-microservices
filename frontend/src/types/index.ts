@@ -75,6 +75,11 @@ export interface Booking {
   startDate: string;
   endDate: string;
   totalPrice: number;
+  fulfillmentMethod?: 'PICKUP' | 'DELIVERY';
+  deliveryAddress?: string;
+  contactPhone?: string;
+  deliveryFee?: number;
+  paymentStatus?: string;
   status: BookingStatus;
   createdAt: string;
 }

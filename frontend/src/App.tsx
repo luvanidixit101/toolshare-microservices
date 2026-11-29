@@ -28,6 +28,7 @@ import AdminDashboard from '@/pages/admin/AdminDashboard';
 
 import TermsOfService from '@/pages/legal/TermsOfService';
 import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
+import Chat from '@/pages/chat/Chat';
 
 function App() {
   return (
@@ -151,9 +152,19 @@ function App() {
               }
             />
 
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute>
+                  <Chat />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Legal pages */}
             <Route path="/terms" element={<TermsOfService />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="*" element={<Home />} />
           </Route>
         </Routes>
 

@@ -9,6 +9,9 @@ export interface CreateBookingPayload {
   toolId: string;
   startDate: string;
   endDate: string;
+  fulfillmentMethod?: 'PICKUP' | 'DELIVERY';
+  deliveryAddress?: string;
+  contactPhone?: string;
 }
 
 export async function getBookings(): Promise<Booking[]> {

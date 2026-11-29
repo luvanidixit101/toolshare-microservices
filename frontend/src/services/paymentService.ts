@@ -24,7 +24,23 @@ export async function createPayment(payload: CreatePaymentPayload): Promise<Paym
   return mapPayment(unwrapData<Record<string, unknown>>(data));
 }
 
-export async function confirmPayment(paymentId: string, transactionRef?: string): Promise<Payment> {
+export interface ConfirmPaymentPayload {
+  transactionRef?: string;
+  razorpayPaymentId?: string;
+  razorpayOrderId?: string;
+  razorpaySignature?: string;
+}
+
+export async function confirmPayment(
+  paymentId: string,
+  payloadOrRef?: string | ConfirmPaymentPayload
+): Promise<Payment> {
+  const payload: ConfirmPaymentPayload =
+    typeof payloadOrRef === 'string'
+      ? { transactionRef: payloadOrRef }
+      : (payloadOrRef ?? {});
+  const ref = payload.transactionRef || payload.razorpayPaymentId;
+
   if (USE_MOCK) {
     await new Promise((r) => setTimeout(r, 600));
     return {
@@ -35,13 +51,13 @@ export async function confirmPayment(paymentId: string, transactionRef?: string)
       amount: 1500,
       currency: 'INR',
       status: 'SUCCESS',
-      transactionRef: transactionRef || ('RZP_TXN_' + Date.now()),
+      transactionRef: ref || ('RZP_TXN_' + Date.now()),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
   }
 
-  const { data } = await api.patch(`/payments/${paymentId}/confirm`, { transactionRef });
+  const { data } = await api.patch(`/payments/${paymentId}/confirm`, payload);
   return mapPayment(unwrapData<Record<string, unknown>>(data));
 }
 

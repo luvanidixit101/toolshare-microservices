@@ -5,17 +5,19 @@ import com.toolshare.booking.dto.CreateBookingRequest;
 import com.toolshare.booking.dto.ToolDetails;
 import com.toolshare.booking.event.NotificationPublisher;
 import com.toolshare.booking.exception.ApiException;
-import com.toolshare.booking.model.BookingStatus;
 import com.toolshare.booking.repository.BookingRepository;
 import com.toolshare.booking.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -47,11 +49,11 @@ class BookingServiceTest {
         CreateBookingRequest request = new CreateBookingRequest(toolId, LocalDate.now().plusDays(1), LocalDate.now().plusDays(3));
         when(toolClient.getTool(toolId, "Bearer token"))
                 .thenReturn(new ToolDetails(toolId, ownerId, "Owner", "Drill", BigDecimal.TEN, BigDecimal.ONE, true, "ACTIVE", List.of()));
-        when(repository.existsByToolIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-                toolId,
-                java.util.EnumSet.of(BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.ACTIVE),
-                request.endDate(),
-                request.startDate()
+        when(repository.hasActiveConflict(
+                eq(toolId),
+                eq(request.endDate()),
+                eq(request.startDate()),
+                any(Instant.class)
         )).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(request, new CurrentUser(renterId, "renter@example.com", "Renter", "User", "USER"), "Bearer token"))

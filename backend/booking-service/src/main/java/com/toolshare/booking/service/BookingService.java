@@ -24,7 +24,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,7 +31,6 @@ import java.util.UUID;
 public class BookingService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingService.class);
-    private static final EnumSet<BookingStatus> CONFLICTING_STATUSES = EnumSet.of(BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.ACTIVE);
     private static final long MAX_RENTAL_DAYS = 30;
     private static final long MAX_BOOKING_HORIZON_DAYS = 365;
     private static final Duration PENDING_HOLD_DURATION = Duration.ofMinutes(30);
@@ -63,6 +61,20 @@ public class BookingService {
         validateNoConflict(request);
 
         long days = ChronoUnit.DAYS.between(request.startDate(), request.endDate());
+        String fulfillment = "DELIVERY".equalsIgnoreCase(request.fulfillmentMethod()) ? "DELIVERY" : "PICKUP";
+        BigDecimal deliveryFee = "DELIVERY".equals(fulfillment) ? new BigDecimal("250.00") : BigDecimal.ZERO;
+        if ("DELIVERY".equals(fulfillment) && (request.deliveryAddress() == null || request.deliveryAddress().isBlank())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Delivery address is required for doorstep delivery");
+        }
+        String phone = request.contactPhone() == null ? null : request.contactPhone().trim();
+        if (phone != null && !phone.isBlank()) {
+            String digits = phone.replaceAll("\\D", "");
+            if (digits.startsWith("91") && digits.length() > 10) digits = digits.substring(2);
+            if (!digits.matches("^[6-9]\\d{9}$")) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Enter a valid 10-digit Indian mobile number");
+            }
+            phone = "+91" + digits;
+        }
         BigDecimal totalPrice = tool.pricePerDay().multiply(BigDecimal.valueOf(days));
 
         Booking booking = new Booking();
@@ -77,6 +89,11 @@ public class BookingService {
         booking.setEndDate(request.endDate());
         booking.setTotalPrice(totalPrice);
         booking.setSecurityDeposit(tool.securityDeposit());
+        booking.setFulfillmentMethod(fulfillment);
+        booking.setDeliveryAddress("DELIVERY".equals(fulfillment) ? request.deliveryAddress().trim() : null);
+        booking.setContactPhone(phone);
+        booking.setDeliveryFee(deliveryFee);
+        booking.setPaymentStatus("PENDING");
         booking.setStatus(BookingStatus.PENDING);
         booking.setExpiresAt(Instant.now().plus(PENDING_HOLD_DURATION));
 
@@ -133,6 +150,11 @@ public class BookingService {
         Booking booking = find(id);
         requireOwnerOrAdmin(booking, currentUser);
         requireStatus(booking, BookingStatus.PENDING);
+        if (booking.getExpiresAt() != null && booking.getExpiresAt().isBefore(Instant.now())) {
+            booking.setStatus(BookingStatus.EXPIRED);
+            repository.save(booking);
+            throw new ApiException(HttpStatus.CONFLICT, "Booking request has expired");
+        }
         booking.setStatus(BookingStatus.APPROVED);
         Booking saved = repository.save(booking);
 
@@ -180,10 +202,19 @@ public class BookingService {
     public BookingResponse cancel(UUID id, CurrentUser currentUser) {
         Booking booking = find(id);
         requireParticipantOrAdmin(booking, currentUser);
-        if (booking.getStatus() == BookingStatus.COMPLETED || booking.getStatus() == BookingStatus.CANCELLED) {
+        if (booking.getStatus() == BookingStatus.COMPLETED
+                || booking.getStatus() == BookingStatus.CANCELLED
+                || booking.getStatus() == BookingStatus.REJECTED
+                || booking.getStatus() == BookingStatus.EXPIRED) {
             throw new ApiException(HttpStatus.CONFLICT, "Booking cannot be cancelled from status " + booking.getStatus());
         }
+        if (booking.getStatus() == BookingStatus.ACTIVE && !currentUser.isAdmin()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Active rentals can only be cancelled by an admin");
+        }
         booking.setStatus(BookingStatus.CANCELLED);
+        if ("PAID".equals(booking.getPaymentStatus())) {
+            booking.setPaymentStatus("REFUND_PENDING");
+        }
         Booking saved = repository.save(booking);
         UUID recipient = currentUser.id().equals(saved.getRenterId()) ? saved.getOwnerId() : saved.getRenterId();
 
@@ -250,6 +281,26 @@ public class BookingService {
         return toResponse(repository.save(booking));
     }
 
+    @Transactional
+    public BookingResponse markPaymentConfirmed(UUID id, CurrentUser currentUser) {
+        Booking booking = find(id);
+        requireParticipantOrAdmin(booking, currentUser);
+        booking.setPaymentStatus("PAID");
+        Booking saved = repository.save(booking);
+        try {
+            notificationService.createNotification(
+                    saved.getOwnerId(),
+                    "booking",
+                    "Payment Received 💳",
+                    saved.getRenterName() + " completed payment for \"" + saved.getToolName() + "\".",
+                    saved.getId()
+            );
+        } catch (Exception ex) {
+            log.warn("Failed to send payment notification: {}", ex.getMessage());
+        }
+        return toResponse(saved);
+    }
+
     private void validateDates(CreateBookingRequest request) {
         if (!request.endDate().isAfter(request.startDate())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "End date must be after start date");
@@ -273,11 +324,11 @@ public class BookingService {
     }
 
     private void validateNoConflict(CreateBookingRequest request) {
-        boolean conflict = repository.existsByToolIdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+        boolean conflict = repository.hasActiveConflict(
                 request.toolId(),
-                CONFLICTING_STATUSES,
                 request.endDate(),
-                request.startDate()
+                request.startDate(),
+                Instant.now()
         );
         if (conflict) {
             throw new ApiException(HttpStatus.CONFLICT, "Tool is already booked for the selected dates");
@@ -322,6 +373,11 @@ public class BookingService {
                 booking.getEndDate(),
                 booking.getTotalPrice(),
                 booking.getSecurityDeposit(),
+                booking.getFulfillmentMethod(),
+                booking.getDeliveryAddress(),
+                booking.getContactPhone(),
+                booking.getDeliveryFee(),
+                booking.getPaymentStatus(),
                 booking.getStatus(),
                 booking.getCreatedAt(),
                 booking.getUpdatedAt()

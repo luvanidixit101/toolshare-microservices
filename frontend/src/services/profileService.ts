@@ -51,4 +51,16 @@ export async function deleteAccount(): Promise<void> {
   await api.delete('/auth/me');
 }
 
-export default { getProfile, updateProfile, changePassword, deleteAccount };
+export async function getPreferences(): Promise<Record<string, string>> {
+  if (USE_MOCK) return { email: 'true', booking: 'true', chat: 'true' };
+  const { data } = await api.get('/users/me/preferences');
+  return unwrapData<Record<string, string>>(data) || {};
+}
+
+export async function updatePreferences(preferences: Record<string, string>): Promise<Record<string, string>> {
+  if (USE_MOCK) return preferences;
+  const { data } = await api.put('/users/me/preferences', { preferences });
+  return unwrapData<Record<string, string>>(data) || preferences;
+}
+
+export default { getProfile, updateProfile, changePassword, deleteAccount, getPreferences, updatePreferences };

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Search, Wrench, Zap, Hammer, Leaf, Building2, Car, Sparkles, Plug, Droplet,
   ArrowRight, CheckCircle2, Users, ShieldCheck, IndianRupee, Star, Quote,
@@ -30,15 +30,18 @@ const testimonials = [
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [location, setLocation] = useState('');
   const [featured, setFeatured] = useState<Tool[]>([]);
 
   useEffect(() => {
+    let active = true;
     getTools({ sort: 'rating_desc', page: 1, size: 6 })
-      .then((result) => setFeatured(result.items.slice(0, 6)))
-      .catch(() => setFeatured([]));
+      .then((result) => { if (active) setFeatured(result.items.slice(0, 6)); })
+      .catch(() => { if (active) setFeatured([]); });
+    return () => { active = false; };
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -47,7 +50,7 @@ export default function Home() {
     if (search) params.set('search', search);
     if (category) params.set('category', category);
     if (location) params.set('location', location);
-    window.location.href = `/tools?${params.toString()}`;
+    navigate(`/tools?${params.toString()}`);
   };
 
   return (

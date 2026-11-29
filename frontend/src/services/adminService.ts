@@ -15,20 +15,23 @@ export interface SystemStats {
 }
 
 export async function getAdminStats(): Promise<SystemStats> {
-    const toolsRes = await getTools({});
+    const toolsRes = await getTools({ size: 100 });
     const bookings = await getAllAdminBookings();
     const active = bookings.filter((b) => b.status === 'ACTIVE' || b.status === 'APPROVED');
+    const revenue = bookings
+      .filter((b) => b.paymentStatus === 'PAID' || b.status === 'COMPLETED' || b.status === 'ACTIVE')
+      .reduce((sum, b) => sum + (b.totalPrice || 0) + (b.deliveryFee || 0), 0);
     return {
       totalTools: toolsRes.total,
       totalBookings: bookings.length,
       activeBookings: active.length,
       totalUsers: null,
-      totalRevenue: null,
+      totalRevenue: revenue,
     };
 }
 
 export async function getAllAdminTools(): Promise<Tool[]> {
-  const paged = await getTools({});
+  const paged = await getTools({ size: 100 });
   return paged.items;
 }
 

@@ -66,19 +66,59 @@ export default function ToolDetails() {
 
   useEffect(() => {
     if (!id) return;
+    let active = true;
     setLoading(true);
     setError(null);
-    Promise.all([getToolById(id), getReviews(id)])
-      .then(([t, r]) => {
+    try {
+      const savedFavs: string[] = JSON.parse(localStorage.getItem('toolshare_favorites') || '[]');
+      setFav(savedFavs.includes(id));
+    } catch {
+      setFav(false);
+    }
+
+    getToolById(id)
+      .then((t) => {
+        if (!active) return;
         setTool(t);
-        setReviews(r);
+        return getReviews(id)
+          .then((r) => { if (active) setReviews(r); })
+          .catch(() => { if (active) setReviews([]); });
       })
       .catch((err: unknown) => {
+        if (!active) return;
         const e = err as { message?: string };
         setError(e?.message || 'Failed to load tool details');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, [id]);
+
+  const toggleFavorite = () => {
+    if (!id) return;
+    const next = !fav;
+    setFav(next);
+    try {
+      const savedFavs: string[] = JSON.parse(localStorage.getItem('toolshare_favorites') || '[]');
+      const updated = next
+        ? Array.from(new Set([...savedFavs, id]))
+        : savedFavs.filter((x) => x !== id);
+      localStorage.setItem('toolshare_favorites', JSON.stringify(updated));
+      toast('success', next ? 'Saved to favorites' : 'Removed from favorites');
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast('success', 'Link copied to clipboard!');
+    } catch {
+      toast('info', `Share link: ${window.location.href}`);
+    }
+  };
 
   if (loading) return <FullPageSpinner label="Loading tool details..." />;
   if (error) return <div className="max-w-3xl mx-auto py-12"><ErrorState message={error} onRetry={() => navigate(0)} /></div>;
@@ -126,10 +166,10 @@ export default function ToolDetails() {
                 </>
               )}
               <div className="absolute top-3 right-3 flex gap-2">
-                <button onClick={() => setFav(!fav)} className="w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center hover:bg-white">
+                <button onClick={toggleFavorite} aria-label="Toggle favorite" className="w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center hover:bg-white">
                   <Heart size={18} className={classNames(fav ? 'text-red-500 fill-red-500' : 'text-gray-600')} />
                 </button>
-                <button onClick={() => toast('info', 'Link copied to clipboard!')} className="w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center hover:bg-white">
+                <button onClick={handleShare} aria-label="Share tool" className="w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center hover:bg-white">
                   <Share2 size={18} className="text-gray-600" />
                 </button>
               </div>
@@ -198,7 +238,7 @@ export default function ToolDetails() {
           </div>
 
           {/* Reviews & Comment Section */}
-          <div className="mt-4 card p-5">
+          <div id="reviews" className="mt-4 card p-5 scroll-mt-20">
             <h2 className="font-semibold text-gray-900 mb-4">Reviews & Comments ({reviews.length})</h2>
 
             {/* Comment Form */}

@@ -9,10 +9,12 @@ import { FullPageSpinner } from '@/components/common/LoadingSpinner';
 import { ErrorState } from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
 import { toast } from '@/components/common/Toast';
+import { useAuth } from '@/context/AuthContext';
 
 export default function EditTool() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [tool, setTool] = useState<Tool | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +62,13 @@ export default function EditTool() {
   if (loading) return <FullPageSpinner label="Loading tool..." />;
   if (error) return <div className="max-w-3xl mx-auto py-12"><ErrorState message={error} onRetry={() => navigate(0)} /></div>;
   if (!tool) return null;
+  if (user && tool.ownerId !== user.id && user.role !== 'ADMIN') {
+    return (
+      <div className="max-w-3xl mx-auto py-12">
+        <ErrorState message="You do not have permission to edit this tool." onRetry={() => navigate('/tools/my-tools')} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

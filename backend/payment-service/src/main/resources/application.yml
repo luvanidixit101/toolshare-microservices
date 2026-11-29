@@ -6,9 +6,9 @@ spring:
     name: payment-service
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:${POSTGRES_HOST:ep-royal-tooth-b46pw5o8-pooler.c-6.us-east-2.aws.neon.tech}}:${DB_PORT:${POSTGRES_PORT:5432}}/${PAYMENT_DB_NAME:neondb?sslmode=require}
-    username: ${DB_USERNAME:${POSTGRES_USER:neondb_owner}}
-    password: ${DB_PASSWORD:${POSTGRES_PASSWORD:npg_V1mLkcqb4xUW}}
+    url: jdbc:postgresql://${DB_HOST:${POSTGRES_HOST:localhost}}:${DB_PORT:${POSTGRES_PORT:5432}}/${PAYMENT_DB_NAME:toolshare_payment}
+    username: ${DB_USERNAME:${POSTGRES_USER}}
+    password: ${DB_PASSWORD:${POSTGRES_PASSWORD}}
 
   jpa:
     hibernate:
@@ -27,12 +27,14 @@ eureka:
 
 toolshare:
   security:
-    jwt-secret: ${JWT_SECRET:change-me-change-me-change-me-change-me}
+    jwt-secret: ${JWT_SECRET}
+  services:
+    booking-url: ${BOOKING_SERVICE_URL:http://localhost:8084}
   payments:
-    mock-enabled: ${MOCK_PAYMENTS_ENABLED:true}
+    mock-enabled: ${MOCK_PAYMENTS_ENABLED:false}
     razorpay-enabled: ${RAZORPAY_ENABLED:true}
-    razorpay-key-id: ${RAZORPAY_KEY_ID:rzp_test_TfNDVdbaCQJxHw}
-    razorpay-key-secret: ${RAZORPAY_KEY_SECRET:x3OPnV8zyZ7rN7EuoCWGUs9V}
+    razorpay-key-id: ${RAZORPAY_KEY_ID:}
+    razorpay-key-secret: ${RAZORPAY_KEY_SECRET:}
 
 management:
   endpoints:

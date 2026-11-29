@@ -40,15 +40,20 @@ export default function ToolsList() {
   }, [searchText]);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(null);
     getTools(filters)
-      .then(setData)
-      .catch((err) => setError(err?.message || 'Failed to load tools'))
-      .finally(() => setLoading(false));
+      .then((res) => { if (active) setData(res); })
+      .catch((err) => { if (active) setError(err?.message || 'Failed to load tools'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [filters]);
 
   const update = (patch: Partial<ToolFilters>) => {
+    if (patch.search !== undefined && patch.search !== searchText) {
+      setSearchText(patch.search);
+    }
     const next = { ...filters, ...patch };
     setFilters(next);
     const params = new URLSearchParams();

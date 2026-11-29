@@ -136,6 +136,11 @@ export function mapBooking(raw: Record<string, unknown>): Booking {
     startDate: toDateString(raw.startDate),
     endDate: toDateString(raw.endDate),
     totalPrice: toNumber(raw.totalPrice),
+    fulfillmentMethod: (raw.fulfillmentMethod as Booking['fulfillmentMethod']) ?? 'PICKUP',
+    deliveryAddress: raw.deliveryAddress ? toString(raw.deliveryAddress) : undefined,
+    contactPhone: raw.contactPhone ? toString(raw.contactPhone) : undefined,
+    deliveryFee: toNumber(raw.deliveryFee),
+    paymentStatus: raw.paymentStatus ? toString(raw.paymentStatus) : undefined,
     status: (raw.status as Booking['status']) ?? 'PENDING',
     createdAt: toDateString(raw.createdAt),
   };
