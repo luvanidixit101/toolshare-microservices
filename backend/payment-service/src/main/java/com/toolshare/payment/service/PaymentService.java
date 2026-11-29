@@ -44,7 +44,7 @@ public class PaymentService {
         Payment payment = new Payment();
         payment.setBookingId(request.bookingId());
         payment.setPayerId(currentUser != null && currentUser.id() != null ? currentUser.id() : UUID.randomUUID());
-        payment.setOwnerId(UUID.randomUUID());
+        payment.setOwnerId(request.ownerId());
         payment.setAmount(request.amount());
         payment.setCurrency(request.currency().toUpperCase());
         payment.setStatus(PaymentStatus.PENDING);

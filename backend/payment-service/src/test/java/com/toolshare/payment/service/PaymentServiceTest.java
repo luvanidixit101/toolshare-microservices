@@ -25,8 +25,9 @@ class PaymentServiceTest {
     @Test
     void productionModeRejectsMockPayments() {
         PaymentService productionService = new PaymentService(paymentRepository, false);
+        UUID dummyOwner = UUID.randomUUID();
         assertThatThrownBy(() -> productionService.createMockPayment(
-                new PaymentRequest(UUID.randomUUID(), BigDecimal.TEN, "INR"),
+                new PaymentRequest(UUID.randomUUID(), dummyOwner, BigDecimal.TEN, "INR"),
                 new CurrentUser(UUID.randomUUID(), "user@example.com", "Test", "User", "USER")))
                 .hasMessageContaining("not configured");
     }
@@ -37,10 +38,12 @@ class PaymentServiceTest {
         UUID userId = UUID.randomUUID();
         UUID bookingId = UUID.randomUUID();
 
+        UUID ownerId = UUID.randomUUID();
+
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         var response = service.createMockPayment(
-                new PaymentRequest(bookingId, new BigDecimal("1500.00"), "INR"),
+                new PaymentRequest(bookingId, ownerId, new BigDecimal("1500.00"), "INR"),
                 new CurrentUser(userId, "renter@example.com", "Renter", "User", "USER")
         );
 

@@ -11,7 +11,7 @@ export async function createPayment(payload: CreatePaymentPayload): Promise<Paym
       id: 'PAY-' + Math.random().toString(36).substring(2, 9).toUpperCase(),
       bookingId: payload.bookingId,
       payerId: 'u1',
-      ownerId: 'u2',
+      ownerId: payload.ownerId,
       amount: payload.amount,
       currency: payload.currency || 'INR',
       status: 'PENDING',

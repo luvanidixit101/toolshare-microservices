@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record PaymentRequest(
         @NotNull UUID bookingId,
+        @NotNull UUID ownerId,
         @NotNull @Positive BigDecimal amount,
         @NotBlank String currency
 ) {

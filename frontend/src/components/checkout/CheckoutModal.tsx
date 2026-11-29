@@ -137,6 +137,7 @@ export default function CheckoutModal({
       setProcessingMessage('Initializing Razorpay transaction...');
       const payment = await createPayment({
         bookingId: booking.id,
+        ownerId: tool.ownerId,
         amount: grandTotal,
         currency: 'INR',
       });

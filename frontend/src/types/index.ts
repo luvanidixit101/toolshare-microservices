@@ -94,6 +94,7 @@ export interface Payment {
 
 export interface CreatePaymentPayload {
   bookingId: string;
+  ownerId: string;
   amount: number;
   currency: string;
 }
