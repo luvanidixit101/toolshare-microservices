@@ -5,35 +5,47 @@
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-green.svg)](https://spring.io/projects/spring-cloud)
-[![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5.4-purple.svg)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38bdf8.svg)](https://tailwindcss.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](https://www.postgresql.org/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ed.svg)](https://www.docker.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20(Neon)-blue.svg)](https://neon.tech/)
+[![Razorpay](https://img.shields.io/badge/Razorpay-Payments-02042B.svg)](https://razorpay.com/)
 [![Gemini AI](https://img.shields.io/badge/Google%20Gemini-AI%20Powered-8E75B2.svg)](https://ai.google.dev/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
 
 ## 📌 Overview
 
-**ToolShare** is a modern, enterprise-grade peer-to-peer (P2P) tool sharing and equipment rental marketplace. It connects homeowners, craftspeople, and tool owners with neighbors needing specialized tools, reducing consumer waste, saving money, and promoting sustainable local resource sharing.
+**ToolShare** is a full-stack peer-to-peer (P2P) tool sharing and equipment rental marketplace. It connects homeowners, craftspeople, and tool owners with renters needing specialized tools—saving money, reducing waste, and enabling secure local rentals.
 
-The platform is engineered using a robust **polyglot microservices architecture** backed by **Spring Boot 3.3.5**, **Java 21**, **Spring Cloud Gateway**, **Netflix Eureka Service Discovery**, and a containerized **PostgreSQL 16** multi-database cluster. The frontend is a high-performance **React 18 + TypeScript SPA** styled with **Tailwind CSS** and powered by **Vite**. Google Gemini AI integration provides smart tool search, rental recommendations, and equipment matching.
+The backend uses a **microservices architecture** built with **Java 21**, **Spring Boot 3.3.5** (`api-gateway` on 3.2.5), **Spring Cloud Gateway**, **Netflix Eureka**, and **PostgreSQL** (configured for **Neon Cloud PostgreSQL** or local PostgreSQL via `.env`). The frontend is a **React 18 + TypeScript SPA** powered by **Vite** and **Tailwind CSS**, featuring **Razorpay** payment checkout, **Google OAuth2** login, **Google Gemini AI** chat & recommendations, and full client/server validation.
 
 ---
 
 ## ✨ Key Features
 
-- 🔐 **Authentication & Security**: Secure JWT authentication, OAuth2 Google Single Sign-On (SSO), stateless session management, role-based access control (RBAC).
-- 🧰 **Tool Catalog Management**: Complete tool inventory management with categorization, daily/weekly rates, deposit settings, photo uploads, and real-time availability tracking.
-- 🤖 **AI-Powered Recommendations & Smart Search**: Integrated Google Gemini AI for contextual search, automated tool tagging, and intelligent rental recommendations.
-- 📅 **Rental Booking Lifecycle**: End-to-end booking lifecycle workflow supporting requests, confirmations, active rental tracking, completion, and cancellations.
-- 💳 **Payment & Payout Engine**: Mock and production-ready transaction management, earnings tracking, and automated owner payout handling.
-- 💬 **Messaging & Notifications**: Built-in user messaging for tool coordination, pick-up scheduling, and return confirmations.
-- 🌐 **Service Discovery & Central Gateway**: Centralized dynamic service registry via Netflix Eureka (`8761`) and unified API routing via Spring Cloud Gateway (`8080`).
-- ⚡ **Modern Responsive UI**: Ultra-fast React 18 SPA built with TypeScript, Vite, Lucide Icons, dynamic themes, and glassmorphism UI components.
+- 🔐 **Authentication & Security**:
+  - JWT access/refresh token authentication with expiry checking on the client.
+  - Google OAuth2 Single Sign-On (`GoogleLoginButton`) and Forgot Password flow.
+  - Role-Based Access Control (RBAC) with `ProtectedRoute` (`requireAdmin` for `/admin` Admin Dashboard).
+  - Strict input validation: `+91` 10-digit Indian mobile number validation (`^[6-9]\d{9}$`), password complexity checks, email validation, and Terms & Privacy consent on registration.
+- 🧰 **Tool Catalog & Search**:
+  - Create, edit, and manage tool listings (`MyTools`, `AddTool`, `EditTool`) with price/deposit limits, negative-number guards, and character counters.
+  - Debounced search (`400ms`), category/location filtering, sorting, and pagination (`ToolsList`).
+- 📅 **Booking Lifecycle & Real-Time Notifications**:
+  - End-to-end booking workflow (`PENDING` → `APPROVED` / `REJECTED` → `ACTIVE` → `COMPLETED` / `CANCELLED`) with automatic pending booking expiry and date conflict locking.
+  - Persistent in-app notifications (`NotificationService`) for booking requests, approvals, rejections, cancellations, and review prompts.
+- 💳 **Razorpay Payment Integration**:
+  - Integrated Razorpay Standard Checkout (`CheckoutModal`) supporting UPI/QR, Cards, Net Banking, and Wallets.
+  - Tracks both `payerId` and tool `ownerId` per payment (`PaymentService`), with authorization checks so only the payer, owner, or admin can access or confirm a payment.
+  - Receipt verification page (`/payments/success`) with print support.
+- 🤖 **AI Assistant & Recommendations**:
+  - Floating AI Chat assistant (`AIChat`) and `ai-service` powered by Google Gemini AI.
+- 📄 **Legal & Compliance Pages**:
+  - Dedicated Terms of Service (`/terms`) and Privacy Policy (`/privacy`) routes linked from Registration and Footer.
+- 🌐 **Service Discovery & API Gateway**:
+  - Dynamic service registration via Netflix Eureka (`8761`) and unified routing via Spring Cloud Gateway (`8080`).
 
 ---
 
@@ -70,12 +82,11 @@ graph TD
     AIService -.->|Register| Eureka
     PaymentService -.->|Register| Eureka
 
-    subgraph Databases PostgreSQL 16
+    subgraph PostgreSQL Databases
         DBAuth[(toolshare_auth)]
         DBUser[(toolshare_user)]
         DBTool[(toolshare_tool)]
         DBBooking[(toolshare_booking)]
-        DBAI[(toolshare_ai)]
         DBPayment[(toolshare_payment)]
     end
 
@@ -83,26 +94,24 @@ graph TD
     UserService --> DBUser
     ToolService --> DBTool
     BookingService --> DBBooking
-    AIService --> DBAI
     PaymentService --> DBPayment
 ```
 
 ---
 
-## 🧩 Microservices & Infrastructure Summary
+## 🧩 Microservices & Ports
 
-| Component / Service | Port | Description | Database / Storage | Tech Stack |
-| :--- | :---: | :--- | :--- | :--- |
-| **Eureka Server** | `8761` | Microservice Registry & Discovery Server | *N/A* | Spring Cloud Netflix Eureka |
-| **API Gateway** | `8080` | Unified Gateway, Request Routing & Security | *N/A* | Spring Cloud Gateway |
-| **Auth Service** | `8081` | Authentication, JWT Generation/Validation, OAuth2 | `toolshare_auth` | Spring Boot, Spring Security |
-| **User Service** | `8082` | User Profiles, Account Details & Preferences | `toolshare_user` | Spring Boot, Spring Data JPA |
-| **Tool Service** | `8083` | Tool Inventory, Listings & Availability | `toolshare_tool` | Spring Boot, Spring Data JPA |
-| **Booking Service** | `8084` | Tool Reservations, Dates & Status Workflow | `toolshare_booking` | Spring Boot, Spring Data JPA |
-| **AI Service** | `8086` | Gemini AI Recommendations & Smart Search | `toolshare_ai` | Spring Boot, Google Gemini AI |
-| **Payment Service** | `8087` | Rental Transactions, Security Deposits & Payouts | `toolshare_payment` | Spring Boot, Spring Data JPA |
-| **Frontend SPA** | `5173` | Peer-to-Peer Rental UI Client | *N/A* | React 18, TypeScript, Vite, Tailwind |
-| **PostgreSQL DB** | `5432` | Relational Database Cluster (6 Databases) | System Disk / Volume | PostgreSQL 16 Alpine |
+| Component / Service | Port | Description | Database |
+| :--- | :---: | :--- | :--- |
+| **Eureka Server** | `8761` | Service Registry & Discovery Server | *N/A* |
+| **API Gateway** | `8080` | Unified API Gateway & CORS / Routing | *N/A* |
+| **Auth Service** | `8081` | Registration, Login, JWT, Google OAuth2 | `toolshare_auth` |
+| **User Service** | `8082` | User Profiles, Account Management & Preferences | `toolshare_user` |
+| **Tool Service** | `8083` | Tool Listings, Categories, Search & Availability | `toolshare_tool` |
+| **Booking Service** | `8084` | Reservations, Conflict Locking, Notifications | `toolshare_booking` |
+| **AI Service** | `8086` | Gemini AI Chat, Smart Search & Recommendations | *N/A* |
+| **Payment Service** | `8087` | Razorpay/Mock Transactions, Owner Payout Tracking | `toolshare_payment` |
+| **Frontend SPA** | `5173` | React 18 + TypeScript + Vite + Tailwind CSS | *N/A* |
 
 ---
 
@@ -110,115 +119,83 @@ graph TD
 
 ### 📋 Prerequisites
 
-Make sure your local environment has the following installed:
-- **Java Development Kit (JDK) 21** (JDK 21 is required for Spring Boot 3.3 runtime)
+- **Java Development Kit (JDK) 21** (required for Spring Boot 3.3 runtime)
 - **Apache Maven 3.8+**
 - **Node.js 18+** & **npm 9+**
-- **Docker Desktop** (for containerized PostgreSQL)
+- **PostgreSQL 16** (or **Neon Cloud PostgreSQL** credentials in `.env`)
 
 ---
 
 ### ⚙️ Environment Configuration
 
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/luvanidixit101/toolshare-microservices.git
-   cd toolshare-microservices
-   ```
-
-2. **Setup Environment Files**:
+1. **Copy the environment template**:
    ```bash
    cp .env.example .env
-   cp frontend/.env.example frontend/.env
    ```
 
-3. **Configure Required Variables in `.env`**:
-   - `JWT_SECRET`: Secret key for signing JWT tokens (min 32 characters).
-   - `GEMINI_API_KEY`: API key from [Google AI Studio](https://aistudio.google.com/).
-   - `GOOGLE_CLIENT_ID`: OAuth2 Client ID for Google login.
+2. **Configure variables in `.env`** (see `.env.example` for all options):
+   - **Database**: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and service DB names (`AUTH_DB_NAME`, `USER_DB_NAME`, `TOOL_DB_NAME`, `BOOKING_DB_NAME`, `PAYMENT_DB_NAME`)
+   - **Security**: `JWT_SECRET` (min 32 bytes), `GOOGLE_CLIENT_ID`
+   - **AI**: `GEMINI_API_KEY`
+   - **Frontend / Payments**: `VITE_API_BASE_URL=http://localhost:8080/api`, `VITE_USE_MOCK=false`, `VITE_GOOGLE_CLIENT_ID`, `VITE_RAZORPAY_KEY_ID`
 
 ---
 
-### 🚀 Launching the Platform
+### 🚀 Building & Running
 
-#### Method 1: One-Click Automated Launch (Recommended)
-
-ToolShare provides automated PowerShell scripts that detect **JDK 21**, launch PostgreSQL, verify Maven builds, and spin up all microservices and the Vite frontend:
-
-```powershell
-# Start all microservices, database container, and frontend
-.\start-services.ps1
-
-# Stop all microservices and clean up running background processes
-.\stop-services.ps1
-```
-
-#### Method 2: Manual Terminal Launch
-
-1. **Start PostgreSQL Container**:
-   ```bash
-   docker-compose up -d postgres
-   ```
-
-2. **Build All Backend Services**:
-   ```bash
-   mvn -f backend/pom.xml clean package -DskipTests
-   ```
-
-3. **Start Microservices (In Order)**:
-   - **Eureka Server** (Port `8761`): `mvn -f backend/eureka-server/pom.xml spring-boot:run`
-   - *(Wait 10-15 seconds for Eureka to initialize)*
-   - **Auth Service** (Port `8081`): `mvn -f backend/auth-service/pom.xml spring-boot:run`
-   - **User Service** (Port `8082`): `mvn -f backend/user-service/pom.xml spring-boot:run`
-   - **Tool Service** (Port `8083`): `mvn -f backend/tool-service/pom.xml spring-boot:run`
-   - **Booking Service** (Port `8084`): `mvn -f backend/booking-service/pom.xml spring-boot:run`
-   - **AI Service** (Port `8086`): `mvn -f backend/ai-service/pom.xml spring-boot:run`
-   - **Payment Service** (Port `8087`): `mvn -f backend/payment-service/pom.xml spring-boot:run`
-   - **API Gateway** (Port `8080`): `mvn -f backend/api-gateway/pom.xml spring-boot:run`
-
-4. **Start Frontend Application**:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-5. **Access Application**:
-   - Frontend UI: [http://localhost:5173](http://localhost:5173)
-   - API Gateway Base: [http://localhost:8080](http://localhost:8080)
-   - Eureka Service Dashboard: [http://localhost:8761](http://localhost:8761)
-
----
-
-## 🛠️ API & Interactive OpenAPI Documentation
-
-Every microservice exposes full interactive OpenAPI / Swagger UI documentation:
-
-- 🔑 **Auth Service API**: [http://localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html)
-- 👤 **User Service API**: [http://localhost:8082/swagger-ui.html](http://localhost:8082/swagger-ui.html)
-- 🧰 **Tool Service API**: [http://localhost:8083/swagger-ui.html](http://localhost:8083/swagger-ui.html)
-- 📅 **Booking Service API**: [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html)
-- 🤖 **AI Service API**: [http://localhost:8086/swagger-ui.html](http://localhost:8086/swagger-ui.html)
-- 💳 **Payment Service API**: [http://localhost:8087/swagger-ui.html](http://localhost:8087/swagger-ui.html)
-
-### Postman Collections
-A pre-configured Postman collection and environment are included in the repository root:
-- Collection: `toolshare-postman-collection.json`
-- Environment: `toolshare-postman-environment.json`
-
----
-
-## 🐳 Production Deployment
-
-ToolShare provides a production-ready Docker Compose baseline in `docker-compose.prod.yml`.
-
-To build and launch the production stack:
+#### 1. Build All Backend Services
 ```bash
-docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d
+mvn -f backend/pom.xml clean package -DskipTests
 ```
 
-For detailed production guidelines, see [PRODUCTION.md](PRODUCTION.md).
+#### 2. Start Microservices (In Order)
+> Always start **Eureka Server (`8761`)** first and wait ~10–15 seconds before starting the remaining services.
+
+```bash
+# 1. Service Discovery
+mvn -f backend/eureka-server/pom.xml spring-boot:run
+
+# 2. Core Microservices (separate terminals)
+mvn -f backend/auth-service/pom.xml spring-boot:run
+mvn -f backend/user-service/pom.xml spring-boot:run
+mvn -f backend/tool-service/pom.xml spring-boot:run
+mvn -f backend/booking-service/pom.xml spring-boot:run
+mvn -f backend/ai-service/pom.xml spring-boot:run
+mvn -f backend/payment-service/pom.xml spring-boot:run
+
+# 3. API Gateway
+mvn -f backend/api-gateway/pom.xml spring-boot:run
+```
+
+#### 3. Start Frontend Application
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+#### 4. Access the Platform
+- **Frontend UI**: [http://localhost:5173](http://localhost:5173)
+- **API Gateway**: [http://localhost:8080](http://localhost:8080)
+- **Eureka Dashboard**: [http://localhost:8761](http://localhost:8761)
+
+---
+
+## 🛠️ API & OpenAPI Documentation
+
+Each backend service provides Swagger UI documentation when running:
+
+- **Auth Service**: `http://localhost:8081/swagger-ui.html`
+- **User Service**: `http://localhost:8082/swagger-ui.html`
+- **Tool Service**: `http://localhost:8083/swagger-ui.html`
+- **Booking Service**: `http://localhost:8084/swagger-ui.html`
+- **AI Service**: `http://localhost:8086/swagger-ui.html`
+- **Payment Service**: `http://localhost:8087/swagger-ui.html`
+
+### Postman Collection
+Pre-configured Postman files are included in the repository root:
+- `toolshare-postman-collection.json`
+- `toolshare-postman-environment.json`
 
 ---
 
@@ -226,72 +203,74 @@ For detailed production guidelines, see [PRODUCTION.md](PRODUCTION.md).
 
 ### Backend
 ```bash
-# Run unit and integration tests for all microservices
+# Run tests across all backend modules
 mvn -f backend/pom.xml test
+
+# Run tests for a specific service
+mvn -f backend/payment-service/pom.xml test
+mvn -f backend/booking-service/pom.xml test
 ```
 
 ### Frontend
 ```bash
 cd frontend
 
-# Code linting
+# ESLint check
 npm run lint
 
-# TypeScript strict type verification
+# TypeScript typecheck
 npm run typecheck
 
-# Production build check
+# Production build
 npm run build
 ```
 
 ---
 
-## 📁 Repository Directory Structure
+## 📁 Repository Structure
 
-```
-toolshare-microservices/
-├── backend/                  # Java 21 / Spring Boot Microservices Root (See backend/README.md)
-│   ├── ai-service/           # Gemini AI Recommendation & Search Engine (Port 8086)
-│   ├── api-gateway/          # Spring Cloud API Gateway (Port 8080)
-│   ├── auth-service/         # JWT Auth, User Registration & OAuth2 (Port 8081)
-│   ├── booking-service/      # Tool Rental Reservations & Workflow (Port 8084)
-│   ├── eureka-server/        # Netflix Eureka Service Discovery (Port 8761)
-│   ├── payment-service/      # Transactions & Payout Processing (Port 8087)
-│   ├── tool-service/         # Tool Listings, Categories & Availability (Port 8083)
-│   ├── user-service/         # User Profiles & Accounts (Port 8082)
-│   └── pom.xml               # Parent Maven POM
-├── frontend/                 # React 18 + TypeScript + Vite Client (See frontend/README.md)
-│   ├── src/                  # Components, Pages, Services, Context & Types
-│   ├── index.html            # Main HTML Entrypoint
-│   ├── package.json          # Node Dependencies & Scripts
-│   ├── tailwind.config.js    # Styling System Configurations
-│   └── vite.config.ts        # Vite Build & Dev Server Config
-├── docker/                   # Database Init SQL & Docker configurations
-│   └── postgres/
-│       └── init-databases.sql # PostgreSQL multi-database setup script
-├── .env.example              # Environment variables template
-├── AGENTS.md                 # AI Agent Guidelines & Architecture Manual
-├── HOW_TO_RUN.md             # Detailed Execution & Launch Guide
-├── PRODUCTION.md             # Production Docker & Security Deployment Guide
-├── docker-compose.yml        # Development Docker Compose file
-├── docker-compose.prod.yml   # Production Docker Compose file
-├── start-services.ps1        # One-Click Windows PowerShell Startup Script
-├── stop-services.ps1         # One-Click Shutdown Script
-└── README.md                 # Base Project README
+```text
+ToolShareIntern/
+├── backend/                          # Java 21 / Spring Boot Microservices (see backend/README.md)
+│   ├── ai-service/                   # Gemini AI Chat & Recommendations (Port 8086)
+│   ├── api-gateway/                  # Spring Cloud API Gateway (Port 8080)
+│   ├── auth-service/                 # JWT Auth, Registration & Google OAuth2 (Port 8081)
+│   ├── booking-service/              # Reservations, Conflict Locking & Notifications (Port 8084)
+│   ├── eureka-server/                # Netflix Eureka Service Discovery (Port 8761)
+│   ├── payment-service/              # Razorpay / Payment Records & Owner Tracking (Port 8087)
+│   ├── tool-service/                 # Tool Listings, Categories & Availability (Port 8083)
+│   ├── user-service/                 # User Profiles & Account Preferences (Port 8082)
+│   ├── README.md                     # Backend documentation
+│   └── pom.xml                       # Parent Maven POM
+├── frontend/                         # React 18 + TypeScript + Vite SPA (see frontend/README.md)
+│   ├── src/
+│   │   ├── components/               # Reusable UI, layout, tools & CheckoutModal
+│   │   ├── context/                  # AuthContext
+│   │   ├── hooks/                    # Custom hooks
+│   │   ├── pages/                    # admin, auth, bookings, chat, home, legal, payments, profile, tools
+│   │   ├── services/                 # Axios API services & DTO mappers
+│   │   ├── types/                    # TypeScript interfaces
+│   │   └── utils/                    # Formatters, validators & helpers
+│   ├── package.json
+│   ├── tailwind.config.js
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── README.md                     # Frontend documentation
+├── .env.example                      # Environment variables template
+├── AGENTS.md                         # Codebase guide & conventions
+├── HOW_TO_RUN.md                     # Detailed launch guide
+├── PRODUCTION.md                     # Production deployment guide
+├── toolshare-postman-collection.json
+├── toolshare-postman-environment.json
+└── README.md
 ```
 
 ---
 
 ## 📖 Additional Documentation
 
-- 🏃 **[HOW_TO_RUN.md](HOW_TO_RUN.md)** — Step-by-step developer launch guide & troubleshooting.
-- 🚀 **[PRODUCTION.md](PRODUCTION.md)** — Production deployment, security, and environment setup.
-- 🤖 **[AGENTS.md](AGENTS.md)** — AI agent guide, backend/frontend conventions, and architecture reference.
-- ☕ **[backend/README.md](backend/README.md)** — Backend microservices architecture & design documentation.
-- ⚛️ **[frontend/README.md](frontend/README.md)** — Frontend React application documentation & structure.
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
+- **[HOW_TO_RUN.md](HOW_TO_RUN.md)** — Developer launch guide & troubleshooting
+- **[PRODUCTION.md](PRODUCTION.md)** — Production deployment & security checklist
+- **[AGENTS.md](AGENTS.md)** — Codebase conventions & architecture reference
+- **[backend/README.md](backend/README.md)** — Backend microservices details
+- **[frontend/README.md](frontend/README.md)** — Frontend React application details
