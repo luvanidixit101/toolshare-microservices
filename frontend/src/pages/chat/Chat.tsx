@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Send, Paperclip, Search, ArrowLeft, MessageSquare } from 'lucide-react';
-import { getConversations, getMessages, sendMessage } from '@/services/chat';
+import { Send, Search, ArrowLeft, MessageSquare } from 'lucide-react';
+import { getConversations, createOrGetConversation, getMessages, sendMessage } from '@/services/chat';
 import type { Conversation, ChatMessage } from '@/types';
 import { timeAgo, formatDateTime, classNames } from '@/utils';
 import { FullPageSpinner } from '@/components/common/LoadingSpinner';
@@ -27,10 +27,13 @@ export default function Chat() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
-    getConversations()
-      .then((convs) => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const convs = await getConversations();
+        if (!active) return;
         let target = convs[0] || null;
         let updatedConvs = [...convs];
 
@@ -42,18 +45,11 @@ export default function Chat() {
           );
           if (found) {
             target = found;
-          } else {
-            const newConv: Conversation = {
-              id: 'conv-' + (paramOwnerId || Date.now()),
-              participantId: paramOwnerId || 'u-owner',
-              participantName: paramOwnerName || 'Tool Owner',
-              lastMessage: paramToolName ? `Inquiring about ${paramToolName}` : 'New conversation',
-              lastMessageAt: new Date().toISOString(),
-              unreadCount: 0,
-              online: true,
-            };
-            updatedConvs = [newConv, ...convs];
-            target = newConv;
+          } else if (paramOwnerId) {
+            const created = await createOrGetConversation(paramOwnerId, paramOwnerName || undefined);
+            if (!active) return;
+            updatedConvs = [created, ...convs];
+            target = created;
           }
           setMobileChat(true);
           if (paramToolName) {
@@ -63,21 +59,28 @@ export default function Chat() {
 
         setConversations(updatedConvs);
         setActiveConv(target);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
+        if (!active) return;
         const e = err as { message?: string };
         setError(e?.message || 'Failed to load conversations');
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => { active = false; };
   }, [paramOwnerId, paramOwnerName, paramToolName]);
 
   useEffect(() => {
     if (!activeConv) return;
+    let active = true;
     setMsgLoading(true);
     getMessages(activeConv.id)
-      .then(setMessages)
-      .catch(() => setMessages([]))
-      .finally(() => setMsgLoading(false));
+      .then((msgs) => { if (active) setMessages(msgs); })
+      .catch(() => { if (active) setMessages([]); })
+      .finally(() => { if (active) setMsgLoading(false); });
+    return () => { active = false; };
   }, [activeConv]);
 
   useEffect(() => {
@@ -95,8 +98,10 @@ export default function Chat() {
       setConversations((prev) =>
         prev.map((c) => c.id === activeConv.id ? { ...c, lastMessage: text, lastMessageAt: msg.sentAt, unreadCount: 0 } : c)
       );
-    } catch {
-      toast('error', 'Failed to send message.');
+    } catch (err: unknown) {
+      setInput(text);
+      const e = err as { message?: string };
+      toast('error', e?.message || 'Failed to send message.');
     } finally {
       setSending(false);
     }
@@ -247,9 +252,6 @@ export default function Chat() {
                   {/* Input */}
                   <div className="p-3 border-t border-gray-200 bg-white">
                     <div className="flex items-center gap-2">
-                      <button className="w-10 h-10 rounded-full text-gray-400 hover:bg-gray-100 flex items-center justify-center shrink-0">
-                        <Paperclip size={20} />
-                      </button>
                       <input
                         type="text"
                         value={input}

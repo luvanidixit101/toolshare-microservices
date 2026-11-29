@@ -8,6 +8,7 @@ import com.toolshare.auth.dto.GoogleLoginRequest;
 import com.toolshare.auth.dto.LoginRequest;
 import com.toolshare.auth.dto.RefreshTokenRequest;
 import com.toolshare.auth.dto.RegisterRequest;
+import com.toolshare.auth.dto.ResetPasswordRequest;
 import com.toolshare.auth.dto.TokenValidationResponse;
 import com.toolshare.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,7 +65,14 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
-        return ApiResponse.ok("If the email exists, password reset instructions will be sent");
+        return ApiResponse.ok("If the email exists, password reset instructions have been generated");
+    }
+
+    @Operation(summary = "Complete password reset with token")
+    @PostMapping("/reset-password")
+    public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ApiResponse.ok("Password reset successful");
     }
 
     @Operation(summary = "Invalidate client-side session")

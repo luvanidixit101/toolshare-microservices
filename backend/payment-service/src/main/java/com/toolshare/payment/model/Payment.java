@@ -51,6 +51,9 @@ public class Payment {
     @Column(length = 80)
     private String transactionRef;
 
+    @Column(length = 80)
+    private String razorpayOrderId;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

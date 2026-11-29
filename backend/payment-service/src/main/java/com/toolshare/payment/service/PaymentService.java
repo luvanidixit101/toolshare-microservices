@@ -20,13 +20,23 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class PaymentService {
@@ -42,10 +52,12 @@ public class PaymentService {
     private final BookingClient bookingClient;
     private final boolean mockPaymentsEnabled;
     private final boolean razorpayEnabled;
+    private final String razorpayKeyId;
     private final String razorpayKeySecret;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PaymentService(PaymentRepository paymentRepository, boolean mockPaymentsEnabled) {
-        this(paymentRepository, null, mockPaymentsEnabled, false, "");
+        this(paymentRepository, null, mockPaymentsEnabled, false, "", "");
     }
 
     @Autowired
@@ -54,17 +66,24 @@ public class PaymentService {
             BookingClient bookingClient,
             @Value("${toolshare.payments.mock-enabled:false}") boolean mockPaymentsEnabled,
             @Value("${toolshare.payments.razorpay-enabled:true}") boolean razorpayEnabled,
+            @Value("${toolshare.payments.razorpay-key-id:}") String razorpayKeyId,
             @Value("${toolshare.payments.razorpay-key-secret:}") String razorpayKeySecret
     ) {
         this.paymentRepository = paymentRepository;
         this.bookingClient = bookingClient;
         this.mockPaymentsEnabled = mockPaymentsEnabled;
         this.razorpayEnabled = razorpayEnabled;
+        this.razorpayKeyId = razorpayKeyId == null ? "" : razorpayKeyId.trim();
         this.razorpayKeySecret = razorpayKeySecret == null ? "" : razorpayKeySecret.trim();
     }
 
     @Transactional
     public PaymentResponse createMockPayment(PaymentRequest request, CurrentUser currentUser) {
+        return createMockPayment(request, currentUser, null);
+    }
+
+    @Transactional
+    public PaymentResponse createMockPayment(PaymentRequest request, CurrentUser currentUser, String bearerToken) {
         requirePaymentsEnabled();
         requireAuthenticated(currentUser);
 
@@ -78,16 +97,43 @@ public class PaymentService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Unsupported currency: " + currency + ". Allowed: " + ALLOWED_CURRENCIES);
         }
 
+        BigDecimal authoritativeAmount = request.amount();
+        UUID authoritativeOwnerId = request.ownerId();
+
+        // Server-side verification against booking-service
+        if (bookingClient != null) {
+            BookingClient.BookingSummary booking = bookingClient.getBooking(request.bookingId(), bearerToken);
+            if (!currentUser.isAdmin() && !booking.renterId().equals(currentUser.id())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "You can only pay for your own booking");
+            }
+            if (!"PENDING".equals(booking.status()) && !"APPROVED".equals(booking.status())) {
+                throw new ApiException(HttpStatus.CONFLICT, "Booking is not payable in status " + booking.status());
+            }
+            BigDecimal expected = booking.expectedTotal();
+            if (request.amount().compareTo(expected) != 0) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Payment amount (" + request.amount() + ") does not match booking total (" + expected + ")");
+            }
+            authoritativeAmount = expected;
+            authoritativeOwnerId = booking.ownerId();
+        }
+
         if (paymentRepository.existsByBookingIdAndStatusIn(request.bookingId(), ACTIVE_PAYMENT_STATUSES)) {
             throw new ApiException(HttpStatus.CONFLICT, "An active or completed payment already exists for this booking");
+        }
+
+        String razorpayOrderId = null;
+        if (razorpayEnabled && !razorpayKeyId.isBlank() && !razorpayKeySecret.isBlank()) {
+            razorpayOrderId = createRazorpayOrder(authoritativeAmount, currency, request.bookingId());
         }
 
         Payment payment = new Payment();
         payment.setBookingId(request.bookingId());
         payment.setPayerId(currentUser.id());
-        payment.setOwnerId(request.ownerId());
-        payment.setAmount(request.amount());
+        payment.setOwnerId(authoritativeOwnerId);
+        payment.setAmount(authoritativeAmount);
         payment.setCurrency(currency);
+        payment.setRazorpayOrderId(razorpayOrderId);
         payment.setStatus(PaymentStatus.PENDING);
 
         return toResponse(paymentRepository.save(payment));
@@ -106,7 +152,7 @@ public class PaymentService {
     @SuppressWarnings("null")
     public PaymentResponse getPayment(UUID paymentId, CurrentUser currentUser) {
         requireAuthenticated(currentUser);
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findPaymentById(paymentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Payment not found"));
 
         requirePaymentAccess(payment, currentUser);
@@ -120,7 +166,7 @@ public class PaymentService {
         requirePaymentsEnabled();
         requireAuthenticated(currentUser);
 
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findPaymentById(paymentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Payment not found"));
 
         // Only payer or admin can confirm a payment
@@ -141,8 +187,17 @@ public class PaymentService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Payment transaction reference is required");
         }
 
-        // Verify Razorpay HMAC-SHA256 signature whenever signature/orderId are provided or secret is enforced
-        if (request != null && request.razorpaySignature() != null && !request.razorpaySignature().isBlank()) {
+        // Verify Razorpay HMAC-SHA256 signature strictly when a Razorpay order exists or signature is provided
+        if (payment.getRazorpayOrderId() != null && !payment.getRazorpayOrderId().isBlank()) {
+            if (request == null || request.razorpaySignature() == null || request.razorpaySignature().isBlank()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Razorpay payment signature is required");
+            }
+            if (request.razorpayOrderId() != null && !request.razorpayOrderId().equals(payment.getRazorpayOrderId())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Razorpay order ID mismatch");
+            }
+            String rzpPaymentId = request.razorpayPaymentId() != null ? request.razorpayPaymentId() : transactionRef;
+            verifyRazorpaySignature(payment.getRazorpayOrderId(), rzpPaymentId, request.razorpaySignature());
+        } else if (request != null && request.razorpaySignature() != null && !request.razorpaySignature().isBlank()) {
             verifyRazorpaySignature(request.razorpayOrderId(), request.razorpayPaymentId(), request.razorpaySignature());
         } else if (razorpayEnabled && !razorpayKeySecret.isBlank() && !transactionRef.startsWith("pay_")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid Razorpay payment reference or missing signature");
@@ -184,7 +239,7 @@ public class PaymentService {
         }
         requireAuthenticated(currentUser);
 
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findPaymentById(paymentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Payment not found"));
 
         requirePayerOrAdmin(payment, currentUser);
@@ -214,7 +269,7 @@ public class PaymentService {
         }
         requireAuthenticated(currentUser);
 
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findPaymentById(paymentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Payment not found"));
 
         requirePayerOrAdmin(payment, currentUser);
@@ -229,6 +284,44 @@ public class PaymentService {
     }
 
     // ========== Helper methods ==========
+
+    private String createRazorpayOrder(BigDecimal amount, String currency, UUID bookingId) {
+        try {
+            long amountInSubunits = amount.multiply(BigDecimal.valueOf(100)).longValueExact();
+            String body = objectMapper.writeValueAsString(Map.of(
+                    "amount", amountInSubunits,
+                    "currency", currency,
+                    "receipt", "bk_" + bookingId.toString().replace("-", "").substring(0, 20)
+            ));
+            String basicAuth = Base64.getEncoder().encodeToString(
+                    (razorpayKeyId + ":" + razorpayKeySecret).getBytes(StandardCharsets.UTF_8)
+            );
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+            HttpRequest httpRequest = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.razorpay.com/v1/orders"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Basic " + basicAuth)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.error("Razorpay order creation failed ({}): {}", response.statusCode(), response.body());
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "Could not initialize Razorpay payment order");
+            }
+            JsonNode json = objectMapper.readTree(response.body());
+            String orderId = json.path("id").asText("");
+            if (orderId.isBlank()) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "Razorpay returned an empty order ID");
+            }
+            return orderId;
+        } catch (ApiException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("Razorpay order API error: {}", ex.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Razorpay gateway is unreachable");
+        }
+    }
 
     private void verifyRazorpaySignature(String orderId, String paymentId, String signature) {
         if (razorpayKeySecret.isBlank()) {
@@ -298,6 +391,7 @@ public class PaymentService {
                 payment.getCurrency(),
                 payment.getStatus(),
                 payment.getTransactionRef(),
+                payment.getRazorpayOrderId(),
                 payment.getCreatedAt(),
                 payment.getUpdatedAt()
         );

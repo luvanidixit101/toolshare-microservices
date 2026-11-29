@@ -6,12 +6,16 @@ import com.toolshare.auth.dto.ForgotPasswordRequest;
 import com.toolshare.auth.dto.LoginRequest;
 import com.toolshare.auth.dto.RefreshTokenRequest;
 import com.toolshare.auth.dto.RegisterRequest;
+import com.toolshare.auth.dto.ResetPasswordRequest;
 import com.toolshare.auth.exception.ApiException;
 import com.toolshare.auth.model.AppUser;
+import com.toolshare.auth.model.PasswordResetToken;
 import com.toolshare.auth.model.Role;
+import com.toolshare.auth.repository.PasswordResetTokenRepository;
 import com.toolshare.auth.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +29,11 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +43,7 @@ public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JwtDecoder jwtDecoder;
@@ -44,9 +54,22 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             JwtDecoder jwtDecoder,
-            @Value("${toolshare.google.client-id}") String googleClientId
+            String googleClientId
+    ) {
+        this(userRepository, null, passwordEncoder, jwtService, jwtDecoder, googleClientId);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            PasswordResetTokenRepository resetTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            JwtDecoder jwtDecoder,
+            @Value("${toolshare.google.client-id:}") String googleClientId
     ) {
         this.userRepository = userRepository;
+        this.resetTokenRepository = resetTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jwtDecoder = jwtDecoder;
@@ -173,9 +196,57 @@ public class AuthService {
         return authResponse(user);
     }
 
+    @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        throw new ApiException(HttpStatus.NOT_IMPLEMENTED,
-                "Password reset email is not configured. Contact support to recover your account.");
+        if (resetTokenRepository == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Password reset is not initialized");
+        }
+        String email = request.email().trim().toLowerCase();
+        userRepository.findByEmailIgnoreCase(email)
+                .filter(u -> u.isEnabled())
+                .ifPresent(user -> {
+                    String rawToken = UUID.randomUUID().toString().replace("-", "");
+                    PasswordResetToken token = new PasswordResetToken();
+                    token.setUserId(user.getId());
+                    token.setTokenHash(sha256Hex(rawToken));
+                    token.setExpiresAt(Instant.now().plus(Duration.ofMinutes(15)));
+                    token.setUsed(false);
+                    resetTokenRepository.save(token);
+                    log.info("Password reset token generated for user {} (expires in 15m): {}", user.getEmail(), rawToken);
+                });
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        if (resetTokenRepository == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Password reset is not initialized");
+        }
+        PasswordResetToken resetToken = resetTokenRepository.findByTokenHash(sha256Hex(request.token().trim()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid or expired reset token"));
+
+        if (resetToken.isUsed() || resetToken.getExpiresAt().isBefore(Instant.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Reset token has expired or already been used");
+        }
+
+        AppUser user = userRepository.findById(resetToken.getUserId())
+                .filter(u -> u.isEnabled())
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account is unavailable"));
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+
+        resetToken.setUsed(true);
+        resetTokenRepository.save(resetToken);
+        log.info("Password reset completed for user {}", user.getId());
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to hash reset token");
+        }
     }
 
     @Transactional

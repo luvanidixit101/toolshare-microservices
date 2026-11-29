@@ -34,10 +34,14 @@ public class PaymentController {
         this.service = service;
     }
 
-    @Operation(summary = "Create test payment")
+    @Operation(summary = "Create payment & Razorpay order")
     @PostMapping("/create")
-    public ApiResponse<PaymentResponse> createPayment(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PaymentRequest request) {
-        return ApiResponse.ok("Payment created", service.createMockPayment(request, CurrentUser.from(jwt)));
+    public ApiResponse<PaymentResponse> createPayment(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String bearerToken,
+            @Valid @RequestBody PaymentRequest request
+    ) {
+        return ApiResponse.ok("Payment created", service.createMockPayment(request, CurrentUser.from(jwt), bearerToken));
     }
 
     @Operation(summary = "List payer and owner payments")

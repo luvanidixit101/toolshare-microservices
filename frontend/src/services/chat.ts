@@ -17,17 +17,31 @@ export async function getConversations(): Promise<Conversation[]> {
   return (Array.isArray(body) ? body : []).map(mapConversation);
 }
 
+export async function createOrGetConversation(
+  participantId: string,
+  participantName?: string
+): Promise<Conversation> {
+  if (USE_MOCK) {
+    return {
+      id: 'conv-' + participantId,
+      participantId,
+      participantName: participantName || 'Tool Owner',
+      lastMessage: '',
+      lastMessageAt: new Date().toISOString(),
+      unreadCount: 0,
+      online: true,
+    };
+  }
+  const { data } = await api.post('/chat/conversations', { participantId, participantName });
+  return mapConversation(unwrapData<Record<string, unknown>>(data));
+}
+
 export async function getMessages(conversationId: string): Promise<ChatMessage[]> {
   if (USE_MOCK) return mockGetMessages(conversationId);
-  try {
-    const { data } = await api.get(`/chat/conversations/${conversationId}/messages`);
-    const body = unwrapData<Record<string, unknown>[]>(data);
-    const currentUserId = getStoredUser()?.id;
-    return (Array.isArray(body) ? body : []).map((m) => mapMessage(m, currentUserId));
-  } catch (err: unknown) {
-    console.warn('Backend getMessages error (returning empty message list):', err);
-    return [];
-  }
+  const { data } = await api.get(`/chat/conversations/${conversationId}/messages`);
+  const body = unwrapData<Record<string, unknown>[]>(data);
+  const currentUserId = getStoredUser()?.id;
+  return (Array.isArray(body) ? body : []).map((m) => mapMessage(m, currentUserId));
 }
 
 export interface SendMessagePayload {
@@ -47,22 +61,9 @@ export async function sendMessage(payload: SendMessagePayload): Promise<ChatMess
       mine: true,
     };
   }
-  try {
-    const { data } = await api.post('/chat/messages', payload);
-    const currentUserId = getStoredUser()?.id;
-    return mapMessage(unwrapData<Record<string, unknown>>(data), currentUserId);
-  } catch (err: unknown) {
-    console.warn('Backend sendMessage error, falling back to optimistic local message delivery:', err);
-    const currentUserId = getStoredUser()?.id || 'u1';
-    return {
-      id: 'm-' + Date.now(),
-      conversationId: payload.conversationId,
-      senderId: currentUserId,
-      text: payload.text,
-      sentAt: new Date().toISOString(),
-      mine: true,
-    };
-  }
+  const { data } = await api.post('/chat/messages', payload);
+  const currentUserId = getStoredUser()?.id;
+  return mapMessage(unwrapData<Record<string, unknown>>(data), currentUserId);
 }
 
 // ----------------------------------------------------

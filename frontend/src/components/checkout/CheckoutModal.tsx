@@ -163,6 +163,7 @@ export default function CheckoutModal({
         key: razorpayKeyId,
         amount: Math.round(grandTotal * 100), // Amount in paise
         currency: 'INR',
+        order_id: payment.razorpayOrderId,
         name: 'ToolShare Rentals',
         description: `Rental: ${tool.name} (${rentalDays} day${rentalDays > 1 ? 's' : ''})`,
         image: getToolImage(tool.images, tool.category),

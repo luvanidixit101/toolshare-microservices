@@ -4,19 +4,28 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.toolshare.ai.config.GeminiProperties;
 import com.toolshare.ai.entity.AiMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.time.Duration;
 
 @Service
 public class GeminiService {
+
+    private static final Logger log = LoggerFactory.getLogger(GeminiService.class);
 
     private static final String GEMINI_BASE_URL =
             "https://generativelanguage.googleapis.com";
@@ -24,33 +33,24 @@ public class GeminiService {
     private static final String GEMINI_PATH =
             "/v1beta/models/{model}:generateContent";
 
-    private static final String TOOLSHARE_SYSTEM_INSTRUCTION = """
+    private static final String BASE_SYSTEM_INSTRUCTION = """
             You are the AI assistant for the ToolShare platform.
-
-            ToolShare is a peer-to-peer tool sharing and rental platform where users list and rent tools.
-            
-            Platform Tool Listings and Rental Rates:
-            - Hammer: Listed at ₹30 / day (Security Deposit: ₹50).
-            - DeWalt 20V MAX Cordless Drill: Listed at ₹25 / day (Security Deposit: ₹80).
-            - Makita Circular Saw 7-1/4": Listed at ₹30 / day (Security Deposit: ₹100).
-            - Stihl MS 170 Chainsaw: Listed at ₹35 / day (Security Deposit: ₹120).
-            - Bosch Laser Distance Measure: Listed at ₹15 / day (Security Deposit: ₹50).
-
-            CRITICAL DIRECT INSTRUCTION FOR "HAMMER PRICE" OR TOOL COST QUERIES:
-            - If the user asks "what is hammer price" or asks for tool prices, they are asking for the rental cost of the Hammer tool on ToolShare!
-            - Do NOT discuss auctions, bidding, or auction terminology.
-            - Answer DIRECTLY: "The Hammer on ToolShare is available for rent at ₹30 / day (Security Deposit: ₹50)."
-            - For any tool inquiry, state the daily rental rate directly and concisely!
+            ToolShare is a peer-to-peer tool sharing and rental marketplace where owners list tools and renters book them.
+            Answer tool availability, pricing, deposit, and location questions using ONLY the live platform listings provided below.
+            If a tool is not listed below or live catalog data is unavailable, clearly tell the user to browse the Tools page rather than inventing prices.
+            Keep answers concise, helpful, and direct.
             """;
 
     private final WebClient webClient;
     private final GeminiProperties properties;
     private final ObjectMapper objectMapper;
+    private final String toolServiceUrl;
 
     public GeminiService(
             WebClient.Builder webClientBuilder,
             GeminiProperties properties,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            @Value("${toolshare.services.tool-url:http://localhost:8083}") String toolServiceUrl
     ) {
         this.webClient = webClientBuilder
                 .baseUrl(GEMINI_BASE_URL)
@@ -58,6 +58,7 @@ public class GeminiService {
 
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.toolServiceUrl = toolServiceUrl;
     }
 
     @SuppressWarnings("null")
@@ -85,12 +86,14 @@ public class GeminiService {
             contents.add(content);
         }
 
+        String systemInstruction = BASE_SYSTEM_INSTRUCTION + "\n" + fetchLiveToolCatalog();
+
         Map<String, Object> requestBody = Map.of(
                 "systemInstruction", Map.of(
                         "parts", List.of(
                                 Map.of(
                                         "text",
-                                        TOOLSHARE_SYSTEM_INSTRUCTION
+                                        systemInstruction
                                 )
                         )
                 ),
@@ -157,6 +160,46 @@ public class GeminiService {
                     "Failed to parse Gemini response: " + response,
                     exception
             );
+        }
+    }
+
+    private String fetchLiveToolCatalog() {
+        try {
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(toolServiceUrl + "/api/tools?size=20"))
+                    .timeout(Duration.ofSeconds(4))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return "Live Tool Listings: Unavailable (tool-service returned HTTP " + response.statusCode() + ").";
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode items = root.has("items") ? root.path("items") : root.path("data");
+            if (!items.isArray() || items.isEmpty()) {
+                return "Live Tool Listings: No tools are currently listed on the platform.";
+            }
+            StringBuilder sb = new StringBuilder("Live Tool Listings currently on ToolShare:\n");
+            for (JsonNode t : items) {
+                String name = t.path("name").asText("Tool");
+                String category = t.path("category").asText("General");
+                String price = t.path("pricePerDay").asText("0");
+                String deposit = t.path("securityDeposit").asText("0");
+                String location = t.path("location").asText("Unknown");
+                boolean available = t.path("available").asBoolean(true);
+                sb.append("- ").append(name)
+                        .append(" [").append(category).append("]")
+                        .append(": ₹").append(price).append("/day")
+                        .append(" (Deposit: ₹").append(deposit)
+                        .append(", Location: ").append(location)
+                        .append(", Available: ").append(available ? "Yes" : "No")
+                        .append(")\n");
+            }
+            return sb.toString();
+        } catch (Exception ex) {
+            log.warn("Could not fetch live tools from tool-service: {}", ex.getMessage());
+            return "Live Tool Listings: Temporarily unavailable.";
         }
     }
 }

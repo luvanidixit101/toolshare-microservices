@@ -93,6 +93,7 @@ export interface Payment {
   currency: string;
   status: PaymentStatus;
   transactionRef?: string;
+  razorpayOrderId?: string;
   createdAt: string;
   updatedAt: string;
 }

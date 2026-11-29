@@ -197,6 +197,7 @@ export function mapPayment(raw: Record<string, unknown>): Payment {
     currency: toString(raw.currency, 'INR'),
     status: (raw.status as Payment['status']) ?? 'PENDING',
     transactionRef: raw.transactionRef ? toString(raw.transactionRef) : undefined,
+    razorpayOrderId: raw.razorpayOrderId ? toString(raw.razorpayOrderId) : undefined,
     createdAt: toDateString(raw.createdAt),
     updatedAt: toDateString(raw.updatedAt),
   };

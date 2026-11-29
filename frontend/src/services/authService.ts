@@ -109,4 +109,12 @@ export async function forgotPassword(email: string): Promise<void> {
   await api.post('/auth/forgot-password', { email });
 }
 
-export default { login, register, googleLogin, logout, getCurrentUser, forgotPassword };
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  if (USE_MOCK) {
+    await new Promise((r) => setTimeout(r, 600));
+    return;
+  }
+  await api.post('/auth/reset-password', { token, newPassword });
+}
+
+export default { login, register, googleLogin, logout, getCurrentUser, forgotPassword, resetPassword };

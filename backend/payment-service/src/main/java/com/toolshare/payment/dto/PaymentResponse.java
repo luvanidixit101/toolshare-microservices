@@ -15,6 +15,7 @@ public record PaymentResponse(
         String currency,
         PaymentStatus status,
         String transactionRef,
+        String razorpayOrderId,
         Instant createdAt,
         Instant updatedAt
 ) {
