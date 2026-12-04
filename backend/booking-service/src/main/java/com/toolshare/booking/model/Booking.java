@@ -64,7 +64,7 @@ public class Booking {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal securityDeposit;
 
-    @Column(nullable = false, length = 20)
+    @Column(length = 20)
     private String fulfillmentMethod = "PICKUP";
 
     @Column(length = 500)
@@ -73,10 +73,10 @@ public class Booking {
     @Column(length = 20)
     private String contactPhone;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(precision = 10, scale = 2)
     private BigDecimal deliveryFee = BigDecimal.ZERO;
 
-    @Column(nullable = false, length = 20)
+    @Column(length = 20)
     private String paymentStatus = "PENDING";
 
     @Enumerated(EnumType.STRING)
