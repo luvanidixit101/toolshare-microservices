@@ -6,8 +6,6 @@ spring:
     name: api-gateway
   cloud:
     gateway:
-      default-filters:
-        - PreserveHostHeader
       routes:
         - id: auth-service
           uri: ${AUTH_SERVICE_URL:lb://AUTH-SERVICE}
