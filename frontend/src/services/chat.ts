@@ -247,9 +247,35 @@ export const sendMessageToAI = async (
     };
   }
 
-  // 7. General conversational fallback
+  // 7. About / other info / personality / unclear input
+  if (q.includes('other info') || q.includes('about') || q.includes('feature') || q.includes('what is toolshare')) {
+    return {
+      message:
+        'ToolShare lets you rent tools from people nearby instead of buying them, or earn money by listing your own idle tools.\n\n' +
+        '• **20 KM Nearby Search** (auto-detects your location on Browse Tools)\n' +
+        '• **Razorpay Payments** with refundable security deposits\n' +
+        '• **In-App Chat** to coordinate pickup & return with the owner\n\n' +
+        'Which part would you like to explore?',
+      conversationId: convId,
+    };
+  }
+
+  if (q.includes('secret') || q.includes('joke') || q.includes('who are you') || q.includes('bot')) {
+    return {
+      message: "Haha, no secrets here—I'm your ToolShare Assistant! Ask me about any tool, rental rate, or how to book or list equipment.",
+      conversationId: convId,
+    };
+  }
+
+  if (q.length <= 6) {
+    return {
+      message: `I didn't quite catch "${request.message}" — could you rephrase that? You can ask me about available tools, prices, or how booking works.`,
+      conversationId: convId,
+    };
+  }
+
   return {
-    message: "I can help you check live tool prices and availability, explain the **20 KM nearby search**, or walk you through listing a tool, bookings, and **Razorpay** security deposits. What would you like to know?",
+    message: 'Sorry, I did not quite understand that. Try asking about available tools, rental prices, 20 KM nearby search, or how to list/book a tool!',
     conversationId: convId,
   };
 };

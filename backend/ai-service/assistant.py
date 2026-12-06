@@ -158,11 +158,34 @@ def _build_fallback_reply(
                 "You can check **Browse Tools** (20 KM radius) or be the first to list one under **List a Tool**!"
             )
 
+    if any(kw in q for kw in ("other info", "about", "website", "platform", "what is toolshare", "features")):
+        return (
+            "ToolShare is a peer-to-peer tool rental marketplace where owners earn from idle equipment "
+            "and renters find tools nearby instead of buying new ones.\n\n"
+            "Key features:\n"
+            "- **20 KM Nearby Search** on Browse Tools (adjustable 5–50 KM)\n"
+            "- **Secure Bookings & Razorpay Deposits** (up to 30 days, refundable deposit)\n"
+            "- **Direct Owner Chat** for pickup & return coordination\n\n"
+            "Would you like details on any of these?"
+        )
+
+    if any(kw in q for kw in ("secret", "joke", "who are you", "human", "ai", "bot")):
+        return (
+            "Haha, no secrets here—I'm the ToolShare Assistant! "
+            "I'm here to help you find nearby tools, check rental prices, or guide you through booking and listing."
+        )
+
+    if len(q) <= 6 or not any(ch.isalpha() for ch in q):
+        return (
+            f"I didn't quite catch \"{message}\"—could you tell me a bit more? "
+            "For example, you can ask about available tools, rental prices, or how booking works."
+        )
+
     if not parts:
         return (
-            "I'm here to help with anything on **ToolShare**! "
-            "You can ask me about available tools and daily prices, how the **20 KM nearby search** works, "
-            "how to **list or book a tool**, or how **Razorpay security deposits** work. What would you like to know?"
+            "I'm not sure I understood that exact question, sorry! "
+            "If it's about ToolShare, try asking me things like *\"What tools are available?\"*, "
+            "*\"How does the 20 KM search work?\"*, or *\"How do I list a tool?\"*."
         )
 
     return "\n\n".join(parts)
