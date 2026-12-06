@@ -18,7 +18,6 @@
         <module>tool-service</module>
         <module>booking-service</module>
         <module>payment-service</module>
-        <module>ai-service</module>
     </modules>
 </project>
 
