@@ -13,8 +13,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 # Load root .env if present (useful for local development)
-_ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
-if _ROOT_ENV.exists():
+_PARENTS = Path(__file__).resolve().parents
+_ROOT_ENV = _PARENTS[2] / ".env" if len(_PARENTS) > 2 else None
+if _ROOT_ENV is not None and _ROOT_ENV.exists():
     load_dotenv(_ROOT_ENV, override=False)
 
 from assistant import generate_assistant_reply  # noqa: E402
