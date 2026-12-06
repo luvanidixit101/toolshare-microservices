@@ -85,6 +85,7 @@ public class ToolService {
             String category,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal minRating,
             Boolean availableOnly,
             String sort,
             int page,
@@ -111,6 +112,8 @@ public class ToolService {
         String sortBy = switch (sort == null ? "nearest" : sort) {
             case "price_asc", "price,asc" -> "price_asc";
             case "price_desc", "price,desc" -> "price_desc";
+            case "rating_desc", "rating,desc" -> "rating_desc";
+            case "newest" -> "newest";
             default -> "nearest";
         };
 
@@ -128,6 +131,7 @@ public class ToolService {
                 cleanKeyword,
                 minPrice,
                 maxPrice,
+                minRating,
                 sortBy,
                 pageable
         );

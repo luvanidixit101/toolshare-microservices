@@ -27,6 +27,8 @@ public interface ToolRepository extends JpaRepository<Tool, UUID>, JpaSpecificat
                     FROM (
                         SELECT t.id AS id,
                                t.price_per_day AS price_per_day,
+                               t.rating AS rating,
+                               t.created_at AS created_at,
                                (6371.0 * acos(LEAST(1.0, GREATEST(-1.0,
                                    cos(radians(:lat)) * cos(radians(t.latitude)) *
                                    cos(radians(t.longitude) - radians(:lon)) +
@@ -45,11 +47,14 @@ public interface ToolRepository extends JpaRepository<Tool, UUID>, JpaSpecificat
                                OR LOWER(t.location) LIKE LOWER(CONCAT('%', :keyword, '%')))
                           AND (:minPrice IS NULL OR t.price_per_day >= :minPrice)
                           AND (:maxPrice IS NULL OR t.price_per_day <= :maxPrice)
+                          AND (:minRating IS NULL OR t.rating >= :minRating)
                     ) sub
                     WHERE sub.distance_km <= :radiusKm
                     ORDER BY
                         CASE WHEN :sortBy = 'price_asc' THEN sub.price_per_day END ASC,
                         CASE WHEN :sortBy = 'price_desc' THEN sub.price_per_day END DESC,
+                        CASE WHEN :sortBy = 'rating_desc' THEN sub.rating END DESC,
+                        CASE WHEN :sortBy = 'newest' THEN sub.created_at END DESC,
                         sub.distance_km ASC
                     """,
             countQuery = """
@@ -74,6 +79,7 @@ public interface ToolRepository extends JpaRepository<Tool, UUID>, JpaSpecificat
                                OR LOWER(t.location) LIKE LOWER(CONCAT('%', :keyword, '%')))
                           AND (:minPrice IS NULL OR t.price_per_day >= :minPrice)
                           AND (:maxPrice IS NULL OR t.price_per_day <= :maxPrice)
+                          AND (:minRating IS NULL OR t.rating >= :minRating)
                     ) sub
                     WHERE sub.distance_km <= :radiusKm
                     """,
@@ -92,6 +98,7 @@ public interface ToolRepository extends JpaRepository<Tool, UUID>, JpaSpecificat
             @Param("keyword") String keyword,
             @Param("minPrice") BigDecimal minPrice,
             @Param("maxPrice") BigDecimal maxPrice,
+            @Param("minRating") BigDecimal minRating,
             @Param("sortBy") String sortBy,
             Pageable pageable
     );

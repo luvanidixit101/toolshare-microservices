@@ -91,12 +91,13 @@ public class ToolController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) BigDecimal minRating,
             @RequestParam(required = false) Boolean availableOnly,
             @RequestParam(defaultValue = "nearest") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size
     ) {
-        return service.findNearby(latitude, longitude, radius, keyword, category, minPrice, maxPrice, availableOnly, sort, page, size);
+        return service.findNearby(latitude, longitude, radius, keyword, category, minPrice, maxPrice, minRating, availableOnly, sort, page, size);
     }
 
     @Operation(summary = "Get distinct categories")

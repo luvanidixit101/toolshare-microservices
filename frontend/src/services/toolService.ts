@@ -27,6 +27,7 @@ export async function getNearbyTools(filters: NearbyToolFilters): Promise<Pagina
       category: filters.category || undefined,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
+      minRating: filters.minRating,
       availableOnly: filters.availableOnly ?? true,
       sort: filters.sort ?? 'nearest',
       page: filters.page !== undefined ? Math.max(0, filters.page - 1) : 0,

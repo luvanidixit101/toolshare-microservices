@@ -5,6 +5,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import Layout from '@/components/layout/Layout';
 import ProtectedRoute from '@/components/common/ProtectedRoute';
 import ToastContainer from '@/components/common/Toast';
+import ErrorBoundary from '@/components/common/ErrorBoundary';
 import AIChat from '@/components/AIChat';
 
 import Home from '@/pages/home/Home';
@@ -15,7 +16,6 @@ import ForgotPassword from '@/pages/auth/ForgotPassword';
 import CompleteProfile from '@/pages/auth/CompleteProfile';
 
 import ToolsList from '@/pages/tools/ToolsList';
-import NearbyTools from '@/pages/tools/NearbyTools';
 import ToolDetails from '@/pages/tools/ToolDetails';
 import AddTool from '@/pages/tools/AddTool';
 import EditTool from '@/pages/tools/EditTool';
@@ -34,7 +34,8 @@ import Chat from '@/pages/chat/Chat';
 
 function App() {
   return (
-    <AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
       <BrowserRouter>
         <Routes>
           {/* =========================================
@@ -83,11 +84,6 @@ function App() {
             <Route
               path="/tools"
               element={<ToolsList />}
-            />
-
-            <Route
-              path="/nearby"
-              element={<NearbyTools />}
             />
 
             <Route
@@ -196,6 +192,7 @@ function App() {
 
       <ToastContainer />
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

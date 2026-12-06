@@ -44,6 +44,11 @@ export default function ToolCard({ tool }: { tool: Tool }) {
           <span className="absolute bottom-3 left-3 badge bg-primary-600 text-white px-2.5 py-1">
             {tool.category}
           </span>
+          {tool.distanceKm !== undefined && (
+            <span className="absolute bottom-3 right-3 badge bg-white/95 text-primary-700 px-2.5 py-1 shadow-sm font-semibold">
+              {tool.distanceKm.toFixed(1)} KM away
+            </span>
+          )}
         </div>
         <div className="p-4">
           <h3 className="font-semibold text-gray-900 line-clamp-2 group-hover:text-primary-600 transition-colors">

@@ -12,13 +12,13 @@ import java.util.List;
 import java.util.Map;
 
 public record ToolRequest(
-        @NotBlank @Size(max = 140) String name,
-        @NotBlank @Size(max = 80) String category,
-        @NotBlank @Size(max = 3000) String description,
-        @NotNull ToolCondition condition,
-        @NotNull @DecimalMin("0.00") BigDecimal pricePerDay,
-        @NotNull @DecimalMin("0.00") BigDecimal securityDeposit,
-        @NotBlank @Size(max = 160) String location,
+        @NotBlank(message = "Please enter the tool name.") @Size(max = 140) String name,
+        @NotBlank(message = "Please select a tool category.") @Size(max = 80) String category,
+        @NotBlank(message = "Please provide a description of your tool.") @Size(max = 3000) String description,
+        @NotNull(message = "Please select the tool condition.") ToolCondition condition,
+        @NotNull(message = "Please enter the rental price.") @DecimalMin(value = "0.01", message = "Please enter a valid rental price greater than zero.") BigDecimal pricePerDay,
+        @NotNull(message = "Please enter the security deposit.") @DecimalMin(value = "0.00", message = "Security deposit cannot be negative.") BigDecimal securityDeposit,
+        @NotBlank(message = "Please select the tool's location.") @Size(max = 160) String location,
         @Size(max = 100) String city,
         @Size(max = 100) String state,
         @Size(max = 20) String pincode,

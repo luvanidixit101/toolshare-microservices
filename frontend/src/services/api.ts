@@ -48,27 +48,44 @@ export function clearAuth(): void {
   localStorage.removeItem(USER_KEY);
 }
 
-// Request interceptor: attach JWT
+// Request interceptor: attach JWT + Correlation ID
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = getStoredToken();
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (config.headers) {
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      if (!config.headers['X-Correlation-Id']) {
+        config.headers['X-Correlation-Id'] =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
+interface ErrorBody {
+  message?: string;
+  errorCode?: string;
+  fieldErrors?: Record<string, string>;
+  errors?: Record<string, string>;
+}
+
 // Response interceptor: global error handling
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<{ message?: string; errors?: Record<string, string> }>) => {
+  (error: AxiosError<ErrorBody>) => {
     const status = error.response?.status;
     const body = error.response?.data;
+    const fieldErrors = body?.fieldErrors ?? body?.errors ?? {};
+    const errorCode = body?.errorCode;
     let message = body?.message;
-    if (body?.errors && Object.keys(body.errors).length > 0) {
-      message = Object.values(body.errors).join('. ');
+    if (Object.keys(fieldErrors).length > 0 && (!message || message.startsWith('Validation failed'))) {
+      message = Object.values(fieldErrors)[0];
     }
 
     if (status === 401) {
@@ -81,35 +98,51 @@ api.interceptors.response.use(
       }
     }
 
-    // Normalize the error shape for consumers
-    const friendly = mapErrorToMessage(status, message, error.message);
-    return Promise.reject({ status, message: friendly, raw: error });
+    const friendly = mapErrorToMessage(status, message);
+    return Promise.reject({ status, errorCode, fieldErrors, message: friendly });
   }
 );
 
 export function mapErrorToMessage(
   status: number | undefined,
-  backendMessage: string | undefined,
-  fallback: string
+  backendMessage: string | undefined
 ): string {
-  if (!status) return 'Network error — please check your connection and try again.';
+  if (!status) {
+    return 'Unable to connect to the server. Please check your internet connection.';
+  }
   switch (status) {
     case 400:
-      return backendMessage || 'The request was invalid. Please check your input.';
+      return backendMessage || 'Please check the entered information and try again.';
     case 401:
-      return backendMessage || (window.location.pathname.startsWith('/auth/login') ? 'Invalid login ID or password.' : 'Your session has expired. Please log in again.');
+      return backendMessage || (window.location.pathname.startsWith('/auth/login')
+        ? 'Incorrect email or password. Please try again.'
+        : 'Your session has expired. Please log in again.');
     case 403:
-      return 'You do not have permission to perform this action.';
+      return backendMessage || "You don't have permission to perform this action.";
     case 404:
-      return 'The resource you are looking for was not found.';
+      return backendMessage || 'The requested information could not be found.';
+    case 405:
+      return 'This action is not supported.';
     case 409:
-      return backendMessage || 'This action conflicts with existing data.';
+      return backendMessage || 'This request conflicts with existing information. Please refresh and try again.';
+    case 413:
+      return backendMessage || 'The uploaded file is too large.';
+    case 415:
+      return 'This file format is not supported.';
     case 422:
-      return backendMessage || 'The submitted data could not be processed.';
+      return backendMessage || 'Please correct the highlighted fields and try again.';
+    case 428:
+      return backendMessage || 'Please complete your profile before continuing.';
+    case 429:
+      return 'Too many requests. Please wait a moment and try again.';
     case 500:
-      return backendMessage || 'Something went wrong on our end. Please try again later.';
+      return 'Something went wrong on our side. Please try again later.';
+    case 502:
+      return 'The service is temporarily unavailable. Please try again.';
+    case 503:
+      return 'ToolShare is temporarily unavailable. Please try again later.';
     default:
-      return backendMessage || fallback || 'An unexpected error occurred.';
+      return backendMessage || 'Something went wrong. Please try again.';
   }
 }
 

@@ -208,8 +208,9 @@ export interface NearbyToolFilters {
   category?: string;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
   availableOnly?: boolean;
-  sort?: 'nearest' | 'price_asc' | 'price_desc';
+  sort?: 'nearest' | 'price_asc' | 'price_desc' | 'rating_desc' | 'newest';
   page?: number;
   size?: number;
 }
