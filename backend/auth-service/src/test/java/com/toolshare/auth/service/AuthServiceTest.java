@@ -60,7 +60,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("alex@example.com", "bad")))
                 .isInstanceOf(ApiException.class)
-                .hasMessage("Invalid login ID or password");
+                .hasMessage("Incorrect email or password. Please try again.");
     }
 
     @Test
