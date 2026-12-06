@@ -47,8 +47,12 @@ spring:
               - Authorization
               - Content-Type
               - X-Requested-With
+              - X-Correlation-ID
+              - Accept
+              - Origin
             exposedHeaders:
               - Location
+              - X-Correlation-ID
             allowCredentials: true
             maxAge: 3600
 
