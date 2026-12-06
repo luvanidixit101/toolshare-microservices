@@ -146,6 +146,25 @@ export const sendMessageToAI = async (
     };
   }
 
+  if (q.includes('secret') || q.includes('joke') || q.includes('who are you') || q.includes('are you human')) {
+    return {
+      message: "Haha, no secrets here—I'm your ToolShare Assistant! I can help you check live tool prices, find equipment within 20 KM, or guide you through booking and listing tools. What are you looking for?",
+      conversationId: convId,
+    };
+  }
+
+  if (q.includes('other info') || q.includes('more info') || q.includes('features') || q.includes('what can you do') || q.includes('about')) {
+    return {
+      message:
+        "Here's what you can do on **ToolShare**:\n" +
+        "• **20 KM Nearby Search:** Browse Tools automatically shows available tools near your location (5–50 KM radius).\n" +
+        "• **List Your Tools:** Set daily rental rates, refundable security deposits, and GPS/manual location.\n" +
+        "• **Bookings & Razorpay:** Book up to 30 days with automatic conflict checks and pay safely in INR.\n" +
+        "• **In-App Chat:** Coordinate pickup and return directly with the owner.",
+      conversationId: convId,
+    };
+  }
+
   // 1. Direct tool lookup in live project database
   const matchedTool = liveTools.find(
     (t) =>
@@ -247,35 +266,16 @@ export const sendMessageToAI = async (
     };
   }
 
-  // 7. About / other info / personality / unclear input
-  if (q.includes('other info') || q.includes('about') || q.includes('feature') || q.includes('what is toolshare')) {
+  // 7. General conversational fallback (avoid repeating one static line for typos/unclear input)
+  if (q.length <= 8 || q.includes('?')) {
     return {
-      message:
-        'ToolShare lets you rent tools from people nearby instead of buying them, or earn money by listing your own idle tools.\n\n' +
-        '• **20 KM Nearby Search** (auto-detects your location on Browse Tools)\n' +
-        '• **Razorpay Payments** with refundable security deposits\n' +
-        '• **In-App Chat** to coordinate pickup & return with the owner\n\n' +
-        'Which part would you like to explore?',
-      conversationId: convId,
-    };
-  }
-
-  if (q.includes('secret') || q.includes('joke') || q.includes('who are you') || q.includes('bot')) {
-    return {
-      message: "Haha, no secrets here—I'm your ToolShare Assistant! Ask me about any tool, rental rate, or how to book or list equipment.",
-      conversationId: convId,
-    };
-  }
-
-  if (q.length <= 6) {
-    return {
-      message: `I didn't quite catch "${request.message}" — could you rephrase that? You can ask me about available tools, prices, or how booking works.`,
+      message: `Sorry, I didn't quite catch "${request.message.trim()}". Did you want to check tool prices, nearby 20 KM availability, or how booking works?`,
       conversationId: convId,
     };
   }
 
   return {
-    message: 'Sorry, I did not quite understand that. Try asking about available tools, rental prices, 20 KM nearby search, or how to list/book a tool!',
+    message: "I'm not quite sure how to help with that, but I can answer questions about available tools, daily rates, 20 KM nearby search, listing a tool, or Razorpay deposits. What would you like to check?",
     conversationId: convId,
   };
 };

@@ -78,6 +78,24 @@ def _build_fallback_reply(
     if any(w in q for w in ("thank", "thanks", "thx", "ok bye", "bye")):
         return "You're welcome! Let me know anytime if you need help finding a tool or managing a booking on ToolShare."
 
+    # 2b. Playful / off-topic / "secret"
+    if any(w in q for w in ("secret", "joke", "who are you", "your name", "are you human", "real person")):
+        return (
+            "Haha, no secrets here—I'm the ToolShare AI Assistant! "
+            "I'm here to help you find tools near you, check rental rates and deposits, or walk you through listing and booking equipment. "
+            "What would you like to check?"
+        )
+
+    # 2c. "other info" / "more info" / "about" / "features"
+    if any(w in q for w in ("other info", "more info", "about toolshare", "features", "what can you do", "tell me more")):
+        return (
+            "Here's a quick overview of what you can do on **ToolShare**:\n"
+            "- **Find Nearby Tools (20 KM):** Browse Tools automatically uses your location to show available tools within 20 KM (adjustable 5–50 KM).\n"
+            "- **List & Earn:** Owners can list idle tools with daily rates, security deposits, and GPS/manual location.\n"
+            "- **Safe Bookings & Payments:** Book up to 30 days with conflict checks, pay in INR via **Razorpay**, and get your security deposit back after return.\n"
+            "- **Direct Chat:** Message owners/renters directly to coordinate pickup."
+        )
+
     parts: list[str] = []
 
     # 3. User bookings
@@ -158,34 +176,15 @@ def _build_fallback_reply(
                 "You can check **Browse Tools** (20 KM radius) or be the first to list one under **List a Tool**!"
             )
 
-    if any(kw in q for kw in ("other info", "about", "website", "platform", "what is toolshare", "features")):
-        return (
-            "ToolShare is a peer-to-peer tool rental marketplace where owners earn from idle equipment "
-            "and renters find tools nearby instead of buying new ones.\n\n"
-            "Key features:\n"
-            "- **20 KM Nearby Search** on Browse Tools (adjustable 5–50 KM)\n"
-            "- **Secure Bookings & Razorpay Deposits** (up to 30 days, refundable deposit)\n"
-            "- **Direct Owner Chat** for pickup & return coordination\n\n"
-            "Would you like details on any of these?"
-        )
-
-    if any(kw in q for kw in ("secret", "joke", "who are you", "human", "ai", "bot")):
-        return (
-            "Haha, no secrets here—I'm the ToolShare Assistant! "
-            "I'm here to help you find nearby tools, check rental prices, or guide you through booking and listing."
-        )
-
-    if len(q) <= 6 or not any(ch.isalpha() for ch in q):
-        return (
-            f"I didn't quite catch \"{message}\"—could you tell me a bit more? "
-            "For example, you can ask about available tools, rental prices, or how booking works."
-        )
-
     if not parts:
+        if len(q) <= 8 or "?" in q:
+            return (
+                f"Sorry, I didn't quite catch \"{message.strip()}\". "
+                "Did you want to check available tool prices, how the 20 KM nearby search works, or how to book/list a tool?"
+            )
         return (
-            "I'm not sure I understood that exact question, sorry! "
-            "If it's about ToolShare, try asking me things like *\"What tools are available?\"*, "
-            "*\"How does the 20 KM search work?\"*, or *\"How do I list a tool?\"*."
+            "I'm not sure I understood that completely, but I'd love to help! "
+            "Try asking something like \"What tools are available?\", \"How do I list a tool?\", or \"How does the security deposit work?\""
         )
 
     return "\n\n".join(parts)
