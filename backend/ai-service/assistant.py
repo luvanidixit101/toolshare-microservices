@@ -59,51 +59,110 @@ def _build_fallback_reply(
     tools: list[dict[str, Any]],
     bookings: list[dict[str, Any]],
 ) -> str:
-    """Deterministic, realistic fallback when Gemini API is unavailable."""
+    """Conversational, human-like fallback when Gemini API is unavailable."""
+    q = message.lower().strip()
+
+    # 1. Greetings
+    if q in ("hi", "hii", "hello", "hey", "namaste", "kem cho", "good morning", "good evening", "good afternoon"):
+        count_note = (
+            f" We currently have **{len(tools)}** tool{'s' if len(tools) != 1 else ''} listed."
+            if tools
+            else ""
+        )
+        return (
+            f"Hi there! I'm your ToolShare Assistant.{count_note} "
+            "Are you looking to rent a tool nearby, check rental prices, list your own equipment, or get help with a booking?"
+        )
+
+    # 2. Thanks / closing
+    if any(w in q for w in ("thank", "thanks", "thx", "ok bye", "bye")):
+        return "You're welcome! Let me know anytime if you need help finding a tool or managing a booking on ToolShare."
+
     parts: list[str] = []
 
-    if _needs_booking_context(message) and bookings:
-        parts.append("Here are your recent bookings on ToolShare:")
-        for b in bookings[:5]:
-            tool_name = b.get("toolName") or b.get("toolTitle") or "Tool"
-            status = b.get("status") or "PENDING"
-            start = b.get("startDate") or "?"
-            end = b.get("endDate") or "?"
-            parts.append(f"- **{tool_name}** — `{status}` ({start} to {end})")
+    # 3. User bookings
+    if _needs_booking_context(message):
+        if bookings:
+            parts.append("Here are your recent bookings on ToolShare:")
+            for b in bookings[:5]:
+                tool_name = b.get("toolName") or b.get("toolTitle") or "Tool"
+                status = b.get("status") or "PENDING"
+                start = b.get("startDate") or "?"
+                end = b.get("endDate") or "?"
+                parts.append(f"- **{tool_name}** — `{status}` ({start} to {end})")
+        else:
+            parts.append(
+                "You don't have any active bookings right now. "
+                "You can browse available tools on the **Browse Tools** page and pick your rental dates to book one!"
+            )
 
+    # 4. Website / platform FAQ
     faq = match_website_faq(message)
     if faq:
         parts.append(faq)
 
-    q = message.lower()
-    asks_tools = any(
+    # 5. Tool count, pricing, or "other tools"
+    asks_other_tools = any(kw in q for kw in ("other tool", "more tool", "another tool", "else"))
+    asks_count_or_price = any(
         kw in q
-        for kw in ("tool", "drill", "saw", "ladder", "available", "price", "rent", "catalog", "near", "find")
+        for kw in (
+            "how many", "price", "cost", "rate", "charge", "kitna", "ketla",
+            "tool", "drill", "saw", "hammer", "ladder", "available", "rent",
+            "catalog", "near", "find", "show", "list",
+        )
     )
-    if asks_tools:
-        if tools:
-            parts.append("Here are currently available tools on ToolShare:")
-            for t in tools[:5]:
+
+    if asks_other_tools:
+        if len(tools) > 1:
+            lines = [f"Besides the first listing, here are all **{len(tools)}** tools currently available:"]
+            for t in tools[:8]:
                 name = t.get("name") or t.get("title") or "Tool"
                 price = t.get("pricePerDay") or t.get("price") or "N/A"
+                deposit = t.get("securityDeposit") or t.get("deposit") or "N/A"
                 city = t.get("city") or t.get("location") or "Local"
-                dist = t.get("distanceKm")
-                dist_str = f" ({dist:.1f} km away)" if isinstance(dist, (int, float)) else ""
-                parts.append(f"- **{name}** — ₹{price}/day · {city}{dist_str}")
+                lines.append(f"- **{name}** — ₹{price}/day (Deposit: ₹{deposit}) · {city}")
+            parts.append("\n".join(lines))
+        elif len(tools) == 1:
+            only = tools[0]
+            name = only.get("name") or only.get("title") or "Tool"
+            price = only.get("pricePerDay") or only.get("price") or "N/A"
+            parts.append(
+                f"Right now, **{name}** (₹{price}/day) is the only active tool listed in the catalog. "
+                "As soon as owners add and approve more tools, they'll show up on **Browse Tools**!"
+            )
         else:
             parts.append(
-                "There are currently no matching tools listed in the live catalog. "
-                "You can check **Browse Tools** (20 KM radius) or list your first tool from **List a Tool**!"
+                "There aren't any other tools listed in the catalog right now. "
+                "You can check back soon on **Browse Tools** or list a tool yourself from **List a Tool**!"
+            )
+    elif asks_count_or_price and not faq:
+        if tools:
+            header = (
+                f"Right now there is **1** active tool available on ToolShare:"
+                if len(tools) == 1
+                else f"There are currently **{len(tools)}** tools available on ToolShare:"
+            )
+            lines = [header]
+            for t in tools[:8]:
+                name = t.get("name") or t.get("title") or "Tool"
+                price = t.get("pricePerDay") or t.get("price") or "N/A"
+                deposit = t.get("securityDeposit") or t.get("deposit") or "N/A"
+                city = t.get("city") or t.get("location") or "Local"
+                dist = t.get("distanceKm")
+                dist_str = f" · {dist:.1f} km away" if isinstance(dist, (int, float)) else ""
+                lines.append(f"- **{name}**: ₹{price}/day (Security deposit: ₹{deposit}) · {city}{dist_str}")
+            parts.append("\n".join(lines))
+        else:
+            parts.append(
+                "There are currently **0** tools listed in the live catalog right now. "
+                "You can check **Browse Tools** (20 KM radius) or be the first to list one under **List a Tool**!"
             )
 
     if not parts:
         return (
-            "Hello! I'm the **ToolShare Assistant**. I can help you with:\n"
-            "- Finding available tools near you (default **20 KM** radius on **Browse Tools**)\n"
-            "- Listing your own tools and setting location/pricing\n"
-            "- Booking steps, **Razorpay** payments, and refundable security deposits\n"
-            "- Checking your current bookings or profile requirements\n\n"
-            "What would you like help with?"
+            "I'm here to help with anything on **ToolShare**! "
+            "You can ask me about available tools and daily prices, how the **20 KM nearby search** works, "
+            "how to **list or book a tool**, or how **Razorpay security deposits** work. What would you like to know?"
         )
 
     return "\n\n".join(parts)
