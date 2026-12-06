@@ -5,6 +5,8 @@
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-green.svg)](https://spring.io/projects/spring-cloud)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-AI%20Service-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5.4-purple.svg)](https://vitejs.dev/)
@@ -19,7 +21,7 @@
 
 **ToolShare** is a full-stack peer-to-peer (P2P) tool sharing and equipment rental marketplace. It connects homeowners, craftspeople, and tool owners with renters needing specialized tools—saving money, reducing waste, and enabling secure local rentals.
 
-The backend uses a **microservices architecture** built with **Java 21**, **Spring Boot 3.3.5** (`api-gateway` on 3.2.5), **Spring Cloud Gateway**, **Netflix Eureka**, and **PostgreSQL** (configured for **Neon Cloud PostgreSQL** or local PostgreSQL via `.env`). The frontend is a **React 18 + TypeScript SPA** powered by **Vite** and **Tailwind CSS**, featuring **Razorpay** payment checkout, **Google OAuth2** login, **Google Gemini AI** chat & recommendations, and full client/server validation.
+The backend uses a **polyglot microservices architecture** built with **Java 21**, **Spring Boot 3.3.5** (`api-gateway` on 3.2.5), **Spring Cloud Gateway**, **Netflix Eureka**, **Python 3.12 + FastAPI** (`ai-service`), and **PostgreSQL** (configured for **Neon Cloud PostgreSQL** or local PostgreSQL via `.env`). The frontend is a **React 18 + TypeScript SPA** powered by **Vite** and **Tailwind CSS**, featuring **20 KM geolocation-based nearby tool discovery**, **Razorpay** payment checkout, **Google OAuth2** login, **Google Gemini AI** chat & recommendations, and standardized user-friendly error handling.
 
 ---
 
@@ -28,11 +30,19 @@ The backend uses a **microservices architecture** built with **Java 21**, **Spri
 - 🔐 **Authentication & Security**:
   - JWT access/refresh token authentication with expiry checking on the client.
   - Google OAuth2 Single Sign-On (`GoogleLoginButton`) and Forgot Password flow.
+  - Mandatory `+91` 10-digit Indian mobile number completion (`CompleteProfile`) after sign-in/Google login before booking or listing tools.
   - Role-Based Access Control (RBAC) with `ProtectedRoute` (`requireAdmin` for `/admin` Admin Dashboard).
   - Strict input validation: `+91` 10-digit Indian mobile number validation (`^[6-9]\d{9}$`), password complexity checks, email validation, and Terms & Privacy consent on registration.
+- 📍 **Location-Based Nearby Tools (20 KM Radius)**:
+  - **Browse Tools** (`ToolsList`) automatically detects browser geolocation and filters approved, active, available tools within a default **20 KM radius** using a PostgreSQL Haversine query (`/api/v1/tools/nearby`).
+  - Supports **5, 10, 20, 30, and 50 KM** radius options, nearest-first sorting, distance labels on every `ToolCard`, and manual city/location fallback when location permission is denied.
+  - Owners can capture tool coordinates via browser GPS or enter location manually (`latitude`, `longitude`, `city`, `state`, `pincode`, `address`) when creating or editing listings.
 - 🧰 **Tool Catalog & Search**:
   - Create, edit, and manage tool listings (`MyTools`, `AddTool`, `EditTool`) with price/deposit limits, negative-number guards, and character counters.
   - Debounced search (`400ms`), category/location filtering, sorting, and pagination (`ToolsList`).
+- 🛡️ **Centralized User-Friendly Exception Handling**:
+  - Global `@RestControllerAdvice` handlers and standardized `ApiResponse` / `ApiException` payloads across microservices plus `GatewayErrorHandler` in `api-gateway`.
+  - Frontend `ErrorBoundary`, `Toast` notifications, and `errorHandler.ts` translate network, validation, and server errors into clear, actionable messages without exposing stack traces or SQL details.
 - 📅 **Booking Lifecycle & Real-Time Notifications**:
   - End-to-end booking workflow (`PENDING` → `APPROVED` / `REJECTED` → `ACTIVE` → `COMPLETED` / `CANCELLED`) with automatic pending booking expiry and date conflict locking.
   - Persistent in-app notifications (`NotificationService`) for booking requests, approvals, rejections, cancellations, and review prompts.
@@ -40,8 +50,8 @@ The backend uses a **microservices architecture** built with **Java 21**, **Spri
   - Integrated Razorpay Standard Checkout (`CheckoutModal`) supporting UPI/QR, Cards, Net Banking, and Wallets.
   - Tracks both `payerId` and tool `ownerId` per payment (`PaymentService`), with authorization checks so only the payer, owner, or admin can access or confirm a payment.
   - Receipt verification page (`/payments/success`) with print support.
-- 🤖 **AI Assistant & Recommendations**:
-  - Floating AI Chat assistant (`AIChat`) and `ai-service` powered by Google Gemini AI.
+- 🤖 **Python FastAPI AI Assistant (`ai-service`)**:
+  - Floating AI Chat assistant (`AIChat`) backed by a standalone **Python FastAPI** service (`backend/ai-service/`) on port `8086` with Google Gemini (`google-genai`), ToolShare platform knowledge, live tool/booking lookups, PostgreSQL conversation history, JWT validation, Eureka registration, and a conversational fallback.
 - 📄 **Legal & Compliance Pages**:
   - Dedicated Terms of Service (`/terms`) and Privacy Policy (`/privacy`) routes linked from Registration and Footer.
 - 🌐 **Service Discovery & API Gateway**:
@@ -107,9 +117,9 @@ graph TD
 | **API Gateway** | `8080` | Unified API Gateway & CORS / Routing | *N/A* |
 | **Auth Service** | `8081` | Registration, Login, JWT, Google OAuth2 | `toolshare_auth` |
 | **User Service** | `8082` | User Profiles, Account Management & Preferences | `toolshare_user` |
-| **Tool Service** | `8083` | Tool Listings, Categories, Search & Availability | `toolshare_tool` |
+| **Tool Service** | `8083` | Tool Listings, 20 KM Nearby Search, Categories & Availability | `toolshare_tool` |
 | **Booking Service** | `8084` | Reservations, Conflict Locking, Notifications | `toolshare_booking` |
-| **AI Service** | `8086` | Gemini AI Chat, Smart Search & Recommendations | *N/A* |
+| **AI Service (Python)** | `8086` | FastAPI + Gemini AI Assistant, Live Catalog & Platform Help | `toolshare_ai` |
 | **Payment Service** | `8087` | Razorpay/Mock Transactions, Owner Payout Tracking | `toolshare_payment` |
 | **Frontend SPA** | `5173` | React 18 + TypeScript + Vite + Tailwind CSS | *N/A* |
 
@@ -121,6 +131,7 @@ graph TD
 
 - **Java Development Kit (JDK) 21** (required for Spring Boot 3.3 runtime)
 - **Apache Maven 3.8+**
+- **Python 3.12+** (required for `ai-service`)
 - **Node.js 18+** & **npm 9+**
 - **PostgreSQL 16** (or **Neon Cloud PostgreSQL** credentials in `.env`)
 
@@ -160,8 +171,14 @@ mvn -f backend/auth-service/pom.xml spring-boot:run
 mvn -f backend/user-service/pom.xml spring-boot:run
 mvn -f backend/tool-service/pom.xml spring-boot:run
 mvn -f backend/booking-service/pom.xml spring-boot:run
-mvn -f backend/ai-service/pom.xml spring-boot:run
 mvn -f backend/payment-service/pom.xml spring-boot:run
+
+# 2b. Python AI Service (FastAPI on port 8086)
+cd backend/ai-service
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
 
 # 3. API Gateway
 mvn -f backend/api-gateway/pom.xml spring-boot:run
@@ -189,7 +206,7 @@ Each backend service provides Swagger UI documentation when running:
 - **User Service**: `http://localhost:8082/swagger-ui.html`
 - **Tool Service**: `http://localhost:8083/swagger-ui.html`
 - **Booking Service**: `http://localhost:8084/swagger-ui.html`
-- **AI Service**: `http://localhost:8086/swagger-ui.html`
+- **AI Service (FastAPI Swagger)**: `http://localhost:8086/docs`
 - **Payment Service**: `http://localhost:8087/swagger-ui.html`
 
 ### Postman Collection
@@ -203,12 +220,15 @@ Pre-configured Postman files are included in the repository root:
 
 ### Backend
 ```bash
-# Run tests across all backend modules
+# Run tests across all Java backend modules
 mvn -f backend/pom.xml test
 
-# Run tests for a specific service
+# Run tests for a specific Java service
 mvn -f backend/payment-service/pom.xml test
 mvn -f backend/booking-service/pom.xml test
+
+# Run Python AI service unit tests
+python -m unittest discover -s backend/ai-service -p "test_*.py" -v
 ```
 
 ### Frontend
@@ -231,8 +251,8 @@ npm run build
 
 ```text
 ToolShareIntern/
-├── backend/                          # Java 21 / Spring Boot Microservices (see backend/README.md)
-│   ├── ai-service/                   # Gemini AI Chat & Recommendations (Port 8086)
+├── backend/                          # Polyglot Microservices (Java 21 Spring Boot + Python FastAPI)
+│   ├── ai-service/                   # Python FastAPI + Gemini AI Assistant (Port 8086)
 │   ├── api-gateway/                  # Spring Cloud API Gateway (Port 8080)
 │   ├── auth-service/                 # JWT Auth, Registration & Google OAuth2 (Port 8081)
 │   ├── booking-service/              # Reservations, Conflict Locking & Notifications (Port 8084)
