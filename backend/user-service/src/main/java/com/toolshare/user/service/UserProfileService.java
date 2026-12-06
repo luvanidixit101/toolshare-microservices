@@ -1,7 +1,11 @@
 package com.toolshare.user.service;
 
 import com.toolshare.user.dto.ChangePasswordRequest;
+import com.toolshare.user.dto.CompleteProfileRequest;
+import com.toolshare.user.dto.CompleteProfileResponse;
+import com.toolshare.user.dto.MobileAvailabilityResponse;
 import com.toolshare.user.dto.PreferencesRequest;
+import com.toolshare.user.dto.ProfileCompletionStatusResponse;
 import com.toolshare.user.dto.UpdateProfileRequest;
 import com.toolshare.user.dto.UserProfileResponse;
 import com.toolshare.user.exception.ApiException;
@@ -78,6 +82,48 @@ public class UserProfileService {
         return getOrCreate(currentUser).getPreferences();
     }
 
+    @Transactional
+    public CompleteProfileResponse completeProfile(CurrentUser currentUser, CompleteProfileRequest request) {
+        UserProfile profile = getOrCreate(currentUser);
+        String normalized = normalizeIndianMobile(request.mobileNumber());
+        if (repository.existsByPhoneAndIdNot(normalized, currentUser.id())) {
+            throw new ApiException(HttpStatus.CONFLICT, "This mobile number is already registered with another account");
+        }
+        profile.setPhone(normalized);
+        profile.setProfileCompleted(true);
+        repository.save(profile);
+        log.info("Completed profile with mobile number for user {}", profile.getId());
+        return new CompleteProfileResponse(true, "Profile completed successfully", true, normalized);
+    }
+
+    @Transactional
+    public ProfileCompletionStatusResponse getCompletionStatus(CurrentUser currentUser) {
+        UserProfile profile = getOrCreate(currentUser);
+        boolean completed = hasValidPhone(profile);
+        if (completed && !profile.isProfileCompleted()) {
+            profile.setProfileCompleted(true);
+            repository.save(profile);
+        }
+        return new ProfileCompletionStatusResponse(
+                completed,
+                !completed,
+                completed ? profile.getPhone() : null
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public MobileAvailabilityResponse checkMobileAvailability(String mobileNumber, CurrentUser currentUser) {
+        String normalized = normalizeIndianMobile(mobileNumber);
+        boolean taken = currentUser != null
+                ? repository.existsByPhoneAndIdNot(normalized, currentUser.id())
+                : repository.existsByPhone(normalized);
+        return new MobileAvailabilityResponse(
+                !taken,
+                normalized,
+                taken ? "This mobile number is already in use" : "Mobile number is available"
+        );
+    }
+
     public void changePassword(ChangePasswordRequest request) {
         throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Password changes must be completed through the Auth Service credentials flow");
     }
@@ -104,7 +150,18 @@ public class UserProfileService {
             profile.setLastName(defaultString(request.lastName(), profile.getLastName()));
         }
         if (!partial || request.phone() != null) {
-            profile.setPhone(request.phone());
+            if (request.phone() == null || request.phone().isBlank()) {
+                if (!partial) {
+                    throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Mobile number is required");
+                }
+            } else {
+                String normalized = normalizeIndianMobile(request.phone());
+                if (repository.existsByPhoneAndIdNot(normalized, profile.getId())) {
+                    throw new ApiException(HttpStatus.CONFLICT, "This mobile number is already registered with another account");
+                }
+                profile.setPhone(normalized);
+                profile.setProfileCompleted(true);
+            }
         }
         if (!partial || request.location() != null) {
             profile.setLocation(request.location());
@@ -118,6 +175,7 @@ public class UserProfileService {
     }
 
     private UserProfileResponse toResponse(UserProfile profile) {
+        boolean completed = hasValidPhone(profile);
         return new UserProfileResponse(
                 profile.getId(),
                 profile.getFirstName(),
@@ -130,8 +188,36 @@ public class UserProfileService {
                 profile.getRating(),
                 profile.getReviewCount(),
                 profile.getMemberSince(),
-                profile.getPreferences()
+                profile.getPreferences(),
+                completed
         );
+    }
+
+    private boolean hasValidPhone(UserProfile profile) {
+        if (profile.getPhone() == null || profile.getPhone().isBlank()) {
+            return false;
+        }
+        String digits = profile.getPhone().replaceAll("\\D", "");
+        if (digits.startsWith("91") && digits.length() == 12) {
+            digits = digits.substring(2);
+        }
+        return digits.matches("^[6-9]\\d{9}$");
+    }
+
+    private String normalizeIndianMobile(String rawPhone) {
+        if (rawPhone == null || rawPhone.isBlank()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Mobile number is required");
+        }
+        String digits = rawPhone.replaceAll("\\D", "");
+        if (digits.startsWith("91") && digits.length() == 12) {
+            digits = digits.substring(2);
+        } else if (digits.startsWith("0") && digits.length() == 11) {
+            digits = digits.substring(1);
+        }
+        if (!digits.matches("^[6-9]\\d{9}$")) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Enter a valid 10-digit Indian mobile number");
+        }
+        return "+91" + digits;
     }
 
     private String defaultString(String value, String fallback) {

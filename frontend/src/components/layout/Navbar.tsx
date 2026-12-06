@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Wrench, Menu, X, Search, Bell, User, LogOut, Home, List, Bookmark, ShieldCheck,
+  Wrench, Menu, X, Search, Bell, User, LogOut, Home, List, Bookmark, ShieldCheck, MapPin,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { classNames } from '@/utils';
@@ -67,6 +67,7 @@ export default function Navbar() {
   const navLinks = [
     { to: '/', label: 'Home', icon: Home },
     { to: '/tools', label: 'Browse Tools', icon: List },
+    { to: '/nearby', label: 'Near You', icon: MapPin },
     { to: '/tools/my-tools', label: 'My Tools', icon: Bookmark },
     { to: '/bookings', label: 'Bookings', icon: Bookmark },
   ];

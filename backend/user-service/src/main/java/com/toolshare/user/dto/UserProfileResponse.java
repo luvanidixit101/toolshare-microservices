@@ -17,7 +17,8 @@ public record UserProfileResponse(
         BigDecimal rating,
         int reviewCount,
         LocalDate memberSince,
-        Map<String, String> preferences
+        Map<String, String> preferences,
+        boolean profileCompleted
 ) {
 }
 

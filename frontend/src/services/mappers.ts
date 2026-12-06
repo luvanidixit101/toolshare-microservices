@@ -49,6 +49,8 @@ export function mapAuthUser(raw: Record<string, unknown>): AuthUser {
     email: toString(raw.email),
     token: toString(raw.token ?? raw.accessToken),
     role: (roleStr === 'ADMIN' ? 'ADMIN' : 'USER') as 'USER' | 'ADMIN',
+    profileCompleted: typeof raw.profileCompleted === 'boolean' ? raw.profileCompleted : undefined,
+    profileStatus: raw.profileStatus === 'PROFILE_INCOMPLETE' ? 'PROFILE_INCOMPLETE' : 'ACTIVE',
   };
 }
 
@@ -71,6 +73,12 @@ export function mapTool(raw: Record<string, unknown>): Tool {
     pricePerDay: toNumber(raw.pricePerDay),
     securityDeposit: toNumber(raw.securityDeposit),
     location: toString(raw.location),
+    city: raw.city ? toString(raw.city) : undefined,
+    state: raw.state ? toString(raw.state) : undefined,
+    pincode: raw.pincode ? toString(raw.pincode) : undefined,
+    latitude: typeof raw.latitude === 'number' ? raw.latitude : undefined,
+    longitude: typeof raw.longitude === 'number' ? raw.longitude : undefined,
+    distanceKm: typeof raw.distanceKm === 'number' ? raw.distanceKm : undefined,
     available: raw.available !== false,
     status: (raw.status as Tool['status']) ?? 'ACTIVE',
     specifications:

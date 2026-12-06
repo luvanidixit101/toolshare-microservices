@@ -18,6 +18,7 @@ export interface User {
   reviewCount: number;
   memberSince: string;
   role?: 'USER' | 'ADMIN';
+  profileCompleted?: boolean;
 }
 
 export interface AuthUser {
@@ -27,6 +28,8 @@ export interface AuthUser {
   email: string;
   token: string;
   role?: 'USER' | 'ADMIN';
+  profileCompleted?: boolean;
+  profileStatus?: 'ACTIVE' | 'PROFILE_INCOMPLETE';
 }
 
 export interface Tool {
@@ -38,6 +41,13 @@ export interface Tool {
   pricePerDay: number;
   securityDeposit: number;
   location: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
   available: boolean;
   status: ToolStatus;
   specifications: Record<string, string>;
@@ -115,6 +125,13 @@ export interface ToolFormState {
   pricePerDay: number;
   securityDeposit: number;
   location: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
   available: boolean;
   specifications: { key: string; value: string }[];
   images: string[];
@@ -179,6 +196,20 @@ export interface ToolFilters {
   minRating?: number;
   availableOnly?: boolean;
   sort?: 'price_asc' | 'price_desc' | 'rating_desc' | 'newest';
+  page?: number;
+  size?: number;
+}
+
+export interface NearbyToolFilters {
+  latitude: number;
+  longitude: number;
+  radius?: number;
+  search?: string;
+  category?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  availableOnly?: boolean;
+  sort?: 'nearest' | 'price_asc' | 'price_desc';
   page?: number;
   size?: number;
 }

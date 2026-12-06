@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 interface GoogleLoginButtonProps {
   label?: string;
@@ -46,6 +46,8 @@ export const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({
 }) => {
   const { googleLogin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string })?.from || '/';
   const [loading, setLoading] = useState(false);
   const rawClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
   const mockLoginEnabled = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true';
@@ -91,9 +93,14 @@ export const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({
           callback: async (response) => {
             try {
               setLoading(true);
-              await googleLogin(response.credential);
-              if (onSuccess) onSuccess();
-              else navigate('/');
+              const loggedUser = await googleLogin(response.credential);
+              if (loggedUser.profileCompleted === false) {
+                navigate('/complete-profile', { state: { from }, replace: true });
+              } else if (onSuccess) {
+                onSuccess();
+              } else {
+                navigate('/');
+              }
             } catch (err: unknown) {
               const msg = extractErrorMessage(err);
               if (onError) onError(msg);

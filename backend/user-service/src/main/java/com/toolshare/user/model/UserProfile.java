@@ -44,6 +44,12 @@ public class UserProfile {
     @Column(length = 40)
     private String phone;
 
+    @Column(nullable = false)
+    private boolean profileCompleted = false;
+
+    @Column(nullable = false)
+    private boolean mobileVerified = false;
+
     @Column(length = 160)
     private String location;
 

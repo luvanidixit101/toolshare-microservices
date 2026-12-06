@@ -12,9 +12,29 @@ import {
   toToolQueryParams,
   unwrapData,
 } from './mappers';
-import type { Tool, ToolFilters, PaginatedResult, Review } from '@/types';
+import type { Tool, ToolFilters, NearbyToolFilters, PaginatedResult, Review } from '@/types';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
+export async function getNearbyTools(filters: NearbyToolFilters): Promise<PaginatedResult<Tool>> {
+  if (USE_MOCK) return mockGetTools({ ...filters, sort: filters.sort === 'nearest' ? undefined : filters.sort });
+  const { data } = await api.get('/v1/tools/nearby', {
+    params: {
+      latitude: filters.latitude,
+      longitude: filters.longitude,
+      radius: filters.radius ?? 20,
+      keyword: filters.search || undefined,
+      category: filters.category || undefined,
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
+      availableOnly: filters.availableOnly ?? true,
+      sort: filters.sort ?? 'nearest',
+      page: filters.page !== undefined ? Math.max(0, filters.page - 1) : 0,
+      size: filters.size ?? 12,
+    },
+  });
+  return mapPagedTools(data as Record<string, unknown>);
+}
 
 export async function getTools(filters: ToolFilters): Promise<PaginatedResult<Tool>> {
   if (USE_MOCK) return mockGetTools(filters);

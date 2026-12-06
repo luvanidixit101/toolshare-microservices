@@ -12,8 +12,10 @@ import Home from '@/pages/home/Home';
 import Login from '@/pages/auth/Login';
 import Register from '@/pages/auth/Register';
 import ForgotPassword from '@/pages/auth/ForgotPassword';
+import CompleteProfile from '@/pages/auth/CompleteProfile';
 
 import ToolsList from '@/pages/tools/ToolsList';
+import NearbyTools from '@/pages/tools/NearbyTools';
 import ToolDetails from '@/pages/tools/ToolDetails';
 import AddTool from '@/pages/tools/AddTool';
 import EditTool from '@/pages/tools/EditTool';
@@ -55,6 +57,15 @@ function App() {
             element={<ForgotPassword />}
           />
 
+          <Route
+            path="/complete-profile"
+            element={
+              <ProtectedRoute requireCompleteProfile={false}>
+                <CompleteProfile />
+              </ProtectedRoute>
+            }
+          />
+
           {/* =========================================
               MAIN APPLICATION ROUTES
           ========================================== */}
@@ -72,6 +83,11 @@ function App() {
             <Route
               path="/tools"
               element={<ToolsList />}
+            />
+
+            <Route
+              path="/nearby"
+              element={<NearbyTools />}
             />
 
             <Route

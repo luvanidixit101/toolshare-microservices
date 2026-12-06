@@ -1,8 +1,10 @@
 package com.toolshare.booking.service;
 
 import com.toolshare.booking.client.ToolClient;
+import com.toolshare.booking.client.UserClient;
 import com.toolshare.booking.dto.BookingResponse;
 import com.toolshare.booking.dto.CreateBookingRequest;
+import com.toolshare.booking.dto.ProfileCompletionStatus;
 import com.toolshare.booking.dto.ToolDetails;
 import com.toolshare.booking.dto.UpdateBookingStatusRequest;
 import com.toolshare.booking.event.NotificationEvent;
@@ -37,6 +39,7 @@ public class BookingService {
 
     private final BookingRepository repository;
     private final ToolClient toolClient;
+    private final UserClient userClient;
     private final NotificationPublisher notificationPublisher;
     private final NotificationService notificationService;
 
@@ -46,14 +49,27 @@ public class BookingService {
             NotificationPublisher notificationPublisher,
             NotificationService notificationService
     ) {
+        this(repository, toolClient, null, notificationPublisher, notificationService);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BookingService(
+            BookingRepository repository,
+            ToolClient toolClient,
+            UserClient userClient,
+            NotificationPublisher notificationPublisher,
+            NotificationService notificationService
+    ) {
         this.repository = repository;
         this.toolClient = toolClient;
+        this.userClient = userClient;
         this.notificationPublisher = notificationPublisher;
         this.notificationService = notificationService;
     }
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request, CurrentUser currentUser, String bearerToken) {
+        verifyUserHasMobileNumber(bearerToken);
         validateDates(request);
         ToolDetails tool = toolClient.getTool(request.toolId(), bearerToken);
         validateToolIsBookable(tool, currentUser);
@@ -111,6 +127,19 @@ public class BookingService {
         notificationPublisher.publish(NotificationEvent.booking("BOOKING_CREATED", currentUser.id(), saved.getOwnerId(), saved.getId()));
         log.info("Created booking {} for tool {}", saved.getId(), saved.getToolId());
         return toResponse(saved);
+    }
+
+    private void verifyUserHasMobileNumber(String bearerToken) {
+        if (userClient == null) {
+            return;
+        }
+        ProfileCompletionStatus status = userClient.getProfileCompletionStatus(bearerToken);
+        if (!status.profileCompleted() || status.mobileNumberRequired()) {
+            throw new ApiException(
+                    HttpStatus.PRECONDITION_REQUIRED,
+                    "Please complete your profile by adding a valid mobile number before creating a booking"
+            );
+        }
     }
 
     @Scheduled(fixedDelayString = "${toolshare.bookings.expiry-check-ms:60000}")

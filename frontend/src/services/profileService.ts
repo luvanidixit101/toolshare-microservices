@@ -63,4 +63,50 @@ export async function updatePreferences(preferences: Record<string, string>): Pr
   return unwrapData<Record<string, string>>(data) || preferences;
 }
 
+export interface ProfileCompletionStatus {
+  profileCompleted: boolean;
+  mobileNumberRequired: boolean;
+  mobileNumber?: string | null;
+}
+
+export interface CompleteProfileResponse {
+  success: boolean;
+  message: string;
+  profileCompleted: boolean;
+  mobileNumber: string;
+}
+
+export interface MobileAvailabilityResponse {
+  available: boolean;
+  mobileNumber: string;
+  message: string;
+}
+
+export async function getProfileCompletionStatus(): Promise<ProfileCompletionStatus> {
+  if (USE_MOCK) {
+    return { profileCompleted: true, mobileNumberRequired: false, mobileNumber: '+919876543210' };
+  }
+  const { data } = await api.get('/v1/users/profile/completion-status');
+  return unwrapData<ProfileCompletionStatus>(data);
+}
+
+export async function completeProfile(mobileNumber: string): Promise<CompleteProfileResponse> {
+  if (USE_MOCK) {
+    await new Promise((r) => setTimeout(r, 400));
+    return { success: true, message: 'Profile completed successfully', profileCompleted: true, mobileNumber };
+  }
+  const { data } = await api.post('/v1/users/complete-profile', { mobileNumber });
+  return unwrapData<CompleteProfileResponse>(data);
+}
+
+export async function checkMobileAvailability(mobileNumber: string): Promise<MobileAvailabilityResponse> {
+  if (USE_MOCK) {
+    return { available: true, mobileNumber, message: 'Mobile number is available' };
+  }
+  const { data } = await api.get('/v1/users/check-mobile', {
+    params: { mobileNumber },
+  });
+  return unwrapData<MobileAvailabilityResponse>(data);
+}
+
 export default { getProfile, updateProfile, changePassword, deleteAccount, getPreferences, updatePreferences };

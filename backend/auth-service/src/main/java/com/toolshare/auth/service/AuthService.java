@@ -270,6 +270,7 @@ public class AuthService {
     }
 
     private AuthResponse authResponse(AppUser user) {
+        boolean completed = hasValidPhone(user.getPhone());
         return new AuthResponse(
                 jwtService.createAccessToken(user),
                 "Bearer",
@@ -279,8 +280,21 @@ public class AuthService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getEmail(),
-                user.getRole()
+                user.getRole(),
+                completed,
+                completed ? "ACTIVE" : "PROFILE_INCOMPLETE"
         );
+    }
+
+    private boolean hasValidPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return false;
+        }
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.startsWith("91") && digits.length() == 12) {
+            digits = digits.substring(2);
+        }
+        return digits.matches("^[6-9]\\d{9}$");
     }
 }
 

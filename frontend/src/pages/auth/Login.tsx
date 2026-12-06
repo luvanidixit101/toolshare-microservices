@@ -46,6 +46,11 @@ export default function Login() {
     setLoading(true);
     try {
       const loggedUser = await login(email, password);
+      if (loggedUser.profileCompleted === false) {
+        toast('info', 'Please add your mobile number to continue using ToolShare.');
+        navigate('/complete-profile', { state: { from }, replace: true });
+        return;
+      }
       toast('success', 'Welcome back to ToolShare!');
       const destination = loggedUser.role === 'ADMIN' ? '/admin' : (from !== '/auth/login' ? from : '/');
       navigate(destination, { replace: true });

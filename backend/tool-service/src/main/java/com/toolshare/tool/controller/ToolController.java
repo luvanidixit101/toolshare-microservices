@@ -32,7 +32,7 @@ import java.util.UUID;
 
 @Tag(name = "Tools")
 @RestController
-@RequestMapping("/api/tools")
+@RequestMapping({"/api/tools", "/api/v1/tools"})
 public class ToolController {
 
     private final ToolService service;
@@ -79,6 +79,24 @@ public class ToolController {
             @RequestParam(required = false) String sort
     ) {
         return service.search(keyword, search, category, location, minPrice, maxPrice, rating, minRating, available, availableOnly, page, size, sort);
+    }
+
+    @Operation(summary = "Find tools within a radius (default 20 KM) of coordinates")
+    @GetMapping("/nearby")
+    public PagedResponse<ToolResponse> nearby(
+            @RequestParam Double latitude,
+            @RequestParam Double longitude,
+            @RequestParam(defaultValue = "20") Double radius,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Boolean availableOnly,
+            @RequestParam(defaultValue = "nearest") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size
+    ) {
+        return service.findNearby(latitude, longitude, radius, keyword, category, minPrice, maxPrice, availableOnly, sort, page, size);
     }
 
     @Operation(summary = "Get distinct categories")

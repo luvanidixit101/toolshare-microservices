@@ -13,5 +13,11 @@ public class RestClientConfig {
     RestClient toolRestClient(RestClient.Builder builder, @Value("${toolshare.services.tool-url}") String toolServiceUrl) {
         return builder.baseUrl(toolServiceUrl).build();
     }
+
+    @Bean
+    @SuppressWarnings("null")
+    RestClient userRestClient(RestClient.Builder builder, @Value("${toolshare.services.user-url}") String userServiceUrl) {
+        return builder.baseUrl(userServiceUrl).build();
+    }
 }
 

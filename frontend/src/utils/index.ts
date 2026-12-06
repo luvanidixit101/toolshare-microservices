@@ -100,6 +100,12 @@ export function toolToFormState(tool: {
   pricePerDay: number;
   securityDeposit: number;
   location: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
   available: boolean;
   specifications: Record<string, string>;
   images: string[];
@@ -112,6 +118,12 @@ export function toolToFormState(tool: {
     pricePerDay: tool.pricePerDay,
     securityDeposit: tool.securityDeposit,
     location: tool.location,
+    city: tool.city ?? '',
+    state: tool.state ?? '',
+    pincode: tool.pincode ?? '',
+    address: tool.address ?? '',
+    latitude: tool.latitude,
+    longitude: tool.longitude,
     available: tool.available,
     specifications: Object.entries(tool.specifications || {}).map(([key, value]) => ({ key, value })),
     images: [...(tool.images || [])],
@@ -126,6 +138,12 @@ export function formStateToToolPayload(form: {
   pricePerDay: number;
   securityDeposit: number;
   location: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
   available: boolean;
   specifications: { key: string; value: string }[];
   images: string[];
@@ -142,6 +160,12 @@ export function formStateToToolPayload(form: {
     pricePerDay: Number(form.pricePerDay),
     securityDeposit: Number(form.securityDeposit),
     location: form.location,
+    city: form.city?.trim() || undefined,
+    state: form.state?.trim() || undefined,
+    pincode: form.pincode?.trim() || undefined,
+    address: form.address?.trim() || undefined,
+    latitude: typeof form.latitude === 'number' && !Number.isNaN(form.latitude) ? form.latitude : undefined,
+    longitude: typeof form.longitude === 'number' && !Number.isNaN(form.longitude) ? form.longitude : undefined,
     available: form.available,
     specifications: specs,
     images: form.images,

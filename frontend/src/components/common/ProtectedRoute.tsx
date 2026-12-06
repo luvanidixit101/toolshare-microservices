@@ -1,20 +1,38 @@
 import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert, Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export default function ProtectedRoute({
   children,
   requireAdmin = false,
+  requireCompleteProfile = true,
 }: {
   children: ReactNode;
   requireAdmin?: boolean;
+  requireCompleteProfile?: boolean;
 }) {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, profileCompleted, profileChecking } = useAuth();
   const location = useLocation();
+  const requestedPath = `${location.pathname}${location.search}`;
 
   if (!isAuthenticated) {
-    return <Navigate to="/auth/login" state={{ from: location.pathname }} replace />;
+    return <Navigate to="/auth/login" state={{ from: requestedPath }} replace />;
+  }
+
+  if (requireCompleteProfile && profileChecking) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="flex items-center gap-2 text-sm text-gray-600">
+          <Loader2 size={18} className="animate-spin text-primary-600" />
+          <span>Verifying your profile...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (requireCompleteProfile && !profileCompleted && location.pathname !== '/complete-profile') {
+    return <Navigate to="/complete-profile" state={{ from: requestedPath }} replace />;
   }
 
   if (requireAdmin && user?.role !== 'ADMIN') {

@@ -14,11 +14,11 @@ spring:
         - id: user-service
           uri: ${USER_SERVICE_URL:lb://USER-SERVICE}
           predicates:
-            - Path=/api/users/**,/api/profile/**
+            - Path=/api/users/**,/api/v1/users/**,/api/profile/**
         - id: tool-service
           uri: ${TOOL_SERVICE_URL:lb://TOOL-SERVICE}
           predicates:
-            - Path=/api/tools/**
+            - Path=/api/tools/**,/api/v1/tools/**
         - id: booking-service
           uri: ${BOOKING_SERVICE_URL:lb://BOOKING-SERVICE}
           predicates:

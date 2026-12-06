@@ -10,6 +10,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.PrePersist;
@@ -31,7 +32,13 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "tools")
+@Table(
+        name = "tools",
+        indexes = {
+                @Index(name = "idx_tools_lat_lng", columnList = "latitude, longitude"),
+                @Index(name = "idx_tools_status_available", columnList = "status, available")
+        }
+)
 public class Tool {
 
     @Id
@@ -65,6 +72,18 @@ public class Tool {
 
     @Column(nullable = false, length = 160)
     private String location;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(length = 100)
+    private String state;
+
+    @Column(length = 20)
+    private String pincode;
+
+    @Column(length = 300)
+    private String address;
 
     private Double latitude;
 

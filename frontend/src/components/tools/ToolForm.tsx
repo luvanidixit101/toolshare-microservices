@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { X, Upload } from 'lucide-react';
+import { X, Upload, MapPin, Loader2 } from 'lucide-react';
 import { CATEGORIES } from '@/services/mockData';
 import type { ToolCondition, ToolFormState } from '@/types';
 import { classNames, conditionLabels, CURRENCY_SYMBOL } from '@/utils';
@@ -15,7 +15,66 @@ interface ToolFormProps {
 export default function ToolForm({ initial, onSubmit, onCancel, submitting, submitLabel }: ToolFormProps) {
   const [form, setForm] = useState<ToolFormState>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [locating, setLocating] = useState(false);
+  const [locationStatus, setLocationStatus] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('Geolocation is not supported by your browser. Please enter location manually.');
+      return;
+    }
+    setLocating(true);
+    setLocationStatus('');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
+        setForm((f) => ({ ...f, latitude: lat, longitude: lon }));
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+          );
+          if (resp.ok) {
+            const data = (await resp.json()) as {
+              address?: {
+                city?: string;
+                town?: string;
+                village?: string;
+                state?: string;
+                postcode?: string;
+              };
+            };
+            const addr = data.address || {};
+            const city = addr.city || addr.town || addr.village || '';
+            const state = addr.state || '';
+            const pincode = addr.postcode || '';
+            const combined = [city, state].filter(Boolean).join(', ');
+            setForm((f) => ({
+              ...f,
+              city: city || f.city,
+              state: state || f.state,
+              pincode: pincode || f.pincode,
+              location: combined || f.location,
+            }));
+          }
+        } catch {
+          // Coordinates still saved even if reverse geocoding fails
+        }
+        setLocationStatus(`Coordinates captured (${lat}, ${lon})`);
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocationStatus('Location permission denied. You can enter city & coordinates manually.');
+        } else {
+          setLocationStatus('Could not detect current location. Please enter manually.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const update = <K extends keyof ToolFormState>(key: K, value: ToolFormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -201,6 +260,92 @@ export default function ToolForm({ initial, onSubmit, onCancel, submitting, subm
             className={classNames('input', errors.location && 'border-red-400')}
           />
           {errors.location && <p className="text-xs text-red-500 mt-1">{errors.location}</p>}
+        </div>
+      </div>
+
+      {/* Geographical Location Details (for 20 KM Nearby Discovery) */}
+      <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold text-gray-800">Tool Location & Coordinates</p>
+            <p className="text-xs text-gray-500">Helps nearby renters discover your tool within 20 KM (exact address stays private).</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDetectLocation}
+            disabled={locating}
+            className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
+          >
+            {locating ? <Loader2 size={14} className="animate-spin" /> : <MapPin size={14} />}
+            {locating ? 'Detecting...' : 'Use Current Location'}
+          </button>
+        </div>
+        {locationStatus && <p className="text-xs text-primary-700 font-medium">{locationStatus}</p>}
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label className="label">City</label>
+            <input
+              type="text"
+              value={form.city || ''}
+              onChange={(e) => update('city', e.target.value)}
+              placeholder="Ahmedabad"
+              className="input bg-white"
+            />
+          </div>
+          <div>
+            <label className="label">State</label>
+            <input
+              type="text"
+              value={form.state || ''}
+              onChange={(e) => update('state', e.target.value)}
+              placeholder="Gujarat"
+              className="input bg-white"
+            />
+          </div>
+          <div>
+            <label className="label">Pincode</label>
+            <input
+              type="text"
+              value={form.pincode || ''}
+              onChange={(e) => update('pincode', e.target.value)}
+              placeholder="380009"
+              className="input bg-white"
+            />
+          </div>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-1">
+            <label className="label">Latitude</label>
+            <input
+              type="number"
+              step="any"
+              value={form.latitude ?? ''}
+              onChange={(e) => update('latitude', e.target.value === '' ? undefined : Number(e.target.value))}
+              placeholder="23.0225"
+              className="input bg-white"
+            />
+          </div>
+          <div className="sm:col-span-1">
+            <label className="label">Longitude</label>
+            <input
+              type="number"
+              step="any"
+              value={form.longitude ?? ''}
+              onChange={(e) => update('longitude', e.target.value === '' ? undefined : Number(e.target.value))}
+              placeholder="72.5714"
+              className="input bg-white"
+            />
+          </div>
+          <div className="sm:col-span-1">
+            <label className="label">Street Address (Private)</label>
+            <input
+              type="text"
+              value={form.address || ''}
+              onChange={(e) => update('address', e.target.value)}
+              placeholder="Area / Landmark"
+              className="input bg-white"
+            />
+          </div>
         </div>
       </div>
 

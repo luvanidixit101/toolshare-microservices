@@ -60,7 +60,7 @@ class ToolServiceTest {
         when(repository.findById(tool.getId())).thenReturn(Optional.of(tool));
         when(repository.save(any(Tool.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThatThrownBy(() -> service.patch(tool.getId(), new ToolPatchRequest("New Drill", null, null, null, null, null, null, null, null, null, null, null),
+        assertThatThrownBy(() -> service.patch(tool.getId(), new ToolPatchRequest("New Drill", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null),
                 new CurrentUser(UUID.randomUUID(), "other@example.com", "Other", "User", "USER")))
                 .isInstanceOf(ApiException.class)
                 .hasMessage("Only the owner or an admin can manage this tool");

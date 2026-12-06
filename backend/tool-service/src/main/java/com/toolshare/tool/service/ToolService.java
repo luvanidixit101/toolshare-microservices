@@ -29,14 +29,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class ToolService {
 
     private static final Logger log = LoggerFactory.getLogger(ToolService.class);
+    private static final double DEFAULT_RADIUS_KM = 20.0;
+    private static final double MAX_RADIUS_KM = 100.0;
 
     private final ToolRepository repository;
     private final ReviewRepository reviewRepository;
@@ -69,6 +73,92 @@ public class ToolService {
         String effectiveKeyword = keyword != null ? keyword : search;
         Page<Tool> result = repository.findAll(spec(effectiveKeyword, category, location, minPrice, maxPrice, effectiveRating, effectiveAvailable), pageable);
         return PagedResponse.of("Tools loaded", result.map(this::toResponse).toList(), result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    @SuppressWarnings("null")
+    public PagedResponse<ToolResponse> findNearby(
+            Double latitude,
+            Double longitude,
+            Double radius,
+            String keyword,
+            String category,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean availableOnly,
+            String sort,
+            int page,
+            int size
+    ) {
+        if (latitude == null || latitude < -90.0 || latitude > 90.0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid latitude (-90 to 90) is required");
+        }
+        if (longitude == null || longitude < -180.0 || longitude > 180.0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valid longitude (-180 to 180) is required");
+        }
+        double radiusKm = radius == null ? DEFAULT_RADIUS_KM : radius;
+        if (radiusKm <= 0 || radiusKm > MAX_RADIUS_KM) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Radius must be between 1 and " + (int) MAX_RADIUS_KM + " KM");
+        }
+
+        double latDelta = radiusKm / 111.045;
+        double cosLat = Math.max(0.01, Math.abs(Math.cos(Math.toRadians(latitude))));
+        double lonDelta = radiusKm / (111.320 * cosLat);
+
+        String cleanKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        String cleanCategory = (category == null || category.isBlank()) ? null : category.trim();
+        boolean onlyAvailable = availableOnly == null || availableOnly;
+        String sortBy = switch (sort == null ? "nearest" : sort) {
+            case "price_asc", "price,asc" -> "price_asc";
+            case "price_desc", "price,desc" -> "price_desc";
+            default -> "nearest";
+        };
+
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        Page<ToolRepository.NearbyToolProjection> nearbyPage = repository.findNearbyTools(
+                latitude,
+                longitude,
+                latitude - latDelta,
+                latitude + latDelta,
+                longitude - lonDelta,
+                longitude + lonDelta,
+                radiusKm,
+                onlyAvailable,
+                cleanCategory,
+                cleanKeyword,
+                minPrice,
+                maxPrice,
+                sortBy,
+                pageable
+        );
+
+        List<UUID> ids = nearbyPage.getContent().stream()
+                .map(ToolRepository.NearbyToolProjection::getId)
+                .toList();
+        Map<UUID, Tool> toolMap = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Tool t : repository.findAllById(ids)) {
+                toolMap.put(t.getId(), t);
+            }
+        }
+
+        List<ToolResponse> items = new ArrayList<>(ids.size());
+        for (ToolRepository.NearbyToolProjection proj : nearbyPage.getContent()) {
+            Tool t = toolMap.get(proj.getId());
+            if (t != null) {
+                double roundedKm = proj.getDistanceKm() == null ? 0.0 : Math.round(proj.getDistanceKm() * 10.0) / 10.0;
+                items.add(toResponse(t, roundedKm));
+            }
+        }
+
+        return PagedResponse.of(
+                "Nearby tools loaded",
+                items,
+                nearbyPage.getNumber(),
+                nearbyPage.getSize(),
+                nearbyPage.getTotalElements(),
+                nearbyPage.getTotalPages()
+        );
     }
 
     @Transactional
@@ -264,6 +354,10 @@ public class ToolService {
         tool.setPricePerDay(request.pricePerDay());
         tool.setSecurityDeposit(request.securityDeposit());
         tool.setLocation(request.location().trim());
+        tool.setCity(trimOrNull(request.city()));
+        tool.setState(trimOrNull(request.state()));
+        tool.setPincode(trimOrNull(request.pincode()));
+        tool.setAddress(trimOrNull(request.address()));
         tool.setLatitude(request.latitude());
         tool.setLongitude(request.longitude());
         tool.setAvailable(request.available() == null || request.available());
@@ -280,6 +374,10 @@ public class ToolService {
         if (request.pricePerDay() != null) tool.setPricePerDay(request.pricePerDay());
         if (request.securityDeposit() != null) tool.setSecurityDeposit(request.securityDeposit());
         if (request.location() != null) tool.setLocation(request.location().trim());
+        if (request.city() != null) tool.setCity(trimOrNull(request.city()));
+        if (request.state() != null) tool.setState(trimOrNull(request.state()));
+        if (request.pincode() != null) tool.setPincode(trimOrNull(request.pincode()));
+        if (request.address() != null) tool.setAddress(trimOrNull(request.address()));
         if (request.latitude() != null) tool.setLatitude(request.latitude());
         if (request.longitude() != null) tool.setLongitude(request.longitude());
         if (request.available() != null) {
@@ -296,7 +394,15 @@ public class ToolService {
         }
     }
 
+    private String trimOrNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
     private ToolResponse toResponse(Tool tool) {
+        return toResponse(tool, null);
+    }
+
+    private ToolResponse toResponse(Tool tool, Double distanceKm) {
         return new ToolResponse(
                 tool.getId(),
                 tool.getOwnerId(),
@@ -309,8 +415,12 @@ public class ToolService {
                 tool.getPricePerDay(),
                 tool.getSecurityDeposit(),
                 tool.getLocation(),
+                tool.getCity(),
+                tool.getState(),
+                tool.getPincode(),
                 tool.getLatitude(),
                 tool.getLongitude(),
+                distanceKm,
                 tool.isAvailable(),
                 tool.getStatus(),
                 tool.getSpecifications(),
