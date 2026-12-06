@@ -44,10 +44,10 @@ public class UserProfile {
     @Column(length = 40)
     private String phone;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
     private boolean profileCompleted = false;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
     private boolean mobileVerified = false;
 
     @Column(length = 160)

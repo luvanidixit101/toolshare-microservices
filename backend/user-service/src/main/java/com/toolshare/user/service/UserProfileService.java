@@ -130,16 +130,18 @@ public class UserProfileService {
 
     @SuppressWarnings("null")
     private UserProfile getOrCreate(CurrentUser currentUser) {
-        return repository.findById(currentUser.id()).orElseGet(() -> {
-            UserProfile profile = new UserProfile();
-            profile.setId(currentUser.id());
-            profile.setEmail(currentUser.email());
-            profile.setFirstName(defaultString(currentUser.firstName(), "ToolShare"));
-            profile.setLastName(defaultString(currentUser.lastName(), "User"));
-            profile.setPreferences(defaultPreferences());
-            log.info("Created profile shell for user {}", currentUser.id());
-            return repository.save(profile);
-        });
+        return repository.findById(currentUser.id())
+                .or(() -> currentUser.email() == null ? java.util.Optional.empty() : repository.findByEmailIgnoreCase(currentUser.email()))
+                .orElseGet(() -> {
+                    UserProfile profile = new UserProfile();
+                    profile.setId(currentUser.id());
+                    profile.setEmail(currentUser.email());
+                    profile.setFirstName(defaultString(currentUser.firstName(), "ToolShare"));
+                    profile.setLastName(defaultString(currentUser.lastName(), "User"));
+                    profile.setPreferences(defaultPreferences());
+                    log.info("Created profile shell for user {}", currentUser.id());
+                    return repository.save(profile);
+                });
     }
 
     private void applyUpdate(UserProfile profile, UpdateProfileRequest request, boolean partial) {
